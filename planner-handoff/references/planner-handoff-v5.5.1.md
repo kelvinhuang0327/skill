@@ -328,6 +328,7 @@ PROJECT_RULES_RESOLUTION_SCOPE: <定位未知時，填唯一專案根目錄及�
 規則讀取要求：完成必要的身份與規則定位解析後，在執行本任務目標操作前，先讀取上述必要專案規則。
 定位未知時，只解析指定專案內適用的原生入口指示，以及入口或本任務具名引用的直接相關 RUNBOOK／spec；不得跨專案廣泛掃描。
 簡短回報實際載入的路徑與適用段落。必要規則缺失、不可讀或有影響授權／正確性的衝突時，停止該任務並回報缺口，不自行編造規則或把 UNKNOWN 當成 NONE。
+若專案規則指定 Python 直譯器，所有 Python 命令（含 `-c`）須使用指定路徑與 `-B`，禁止使用系統 `python`／`python3`。讀取 `result.json` 等結構化收據時只解析明確欄位 allowlist，禁止 `cat` 或輸出完整 payload／大型陣列；對有行範圍限制的來源不做全檔 byte hash。
 REQUIRED_INPUTS: <逐項 literal locator、版本／身份及已就緒依據；多層版本逐層列出並標明驗收層；cross-lane consumer 未就緒不得填 ready-to-run>
 TERMINAL_EVIDENCE_LOCATOR: <僅在消費終局外部證據且承重時填 exact literal locator；否則填 NONE>
 INDEPENDENCE_AND_RESOURCE_SCOPE: <並行卡必填：與同批其他卡無 producer→consumer 等待、獨立 writer／輸出範圍、§2 第 7 項的實際互斥對象（CPU、記憶體、磁碟用量不列）；單卡可省略>
@@ -380,6 +381,7 @@ BRANCH_CLEANUP_AUTHORIZED: <YES／NO>
 
 ## 禁止事項與停止邊界
 <只列本任務的禁止動作，例如不重跑、一次限定操作、不查特定來源、不發布>
+將停止條件標為 `HARD_STOP`（授權、寫入邊界、必要輸入或防覆寫風險）或 `RECORD_ONLY`（不影響目標正確性與必要 AC 的非關鍵觀察，記錄後續行），不得因後者停止。派工前若磁碟低於 P0 門檻或必要上游收據缺失，禁止派送必撞牆的新回測，亦不得重複重試同一張 BLOCKED 卡。
 身份／必要輸入／授權不符、重疊寫入所有權不明、能力缺失或需要新語義決策時，
 停止該任務的後續變更並回報 exact gap；不覆蓋使用者修改、不換入口規避、不擴大範圍。
 已觸發的 stop 依 Fable 保持 final，直到新的適用使用者指示或有效 Delta；

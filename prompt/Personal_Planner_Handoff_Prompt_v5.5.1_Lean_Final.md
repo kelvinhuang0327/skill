@@ -325,6 +325,7 @@ PROJECT_RULES_RESOLUTION_SCOPE: <定位未知時，填唯一專案根目錄及�
 規則讀取要求：完成必要的身份與規則定位解析後，在執行本任務目標操作前，先讀取上述必要專案規則。
 定位未知時，只解析指定專案內適用的原生入口指示，以及入口或本任務具名引用的直接相關 RUNBOOK／spec；不得跨專案廣泛掃描。
 簡短回報實際載入的路徑與適用段落。必要規則缺失、不可讀或有影響授權／正確性的衝突時，停止該任務並回報缺口，不自行編造規則或把 UNKNOWN 當成 NONE。
+若專案規則指定 Python 直譯器，所有 Python 命令（含 `-c`）須使用指定路徑與 `-B`，禁止使用系統 `python`／`python3`。讀取 `result.json` 等結構化收據時只解析明確欄位 allowlist，禁止 `cat` 或輸出完整 payload／大型陣列；對有行範圍限制的來源不做全檔 byte hash。
 REQUIRED_INPUTS: <逐項 literal locator、版本／身份及已就緒依據；多層版本逐層列出並標明驗收層；cross-lane consumer 未就緒不得填 ready-to-run>
 TERMINAL_EVIDENCE_LOCATOR: <僅在消費終局外部證據且承重時填 exact literal locator；否則填 NONE>
 INDEPENDENCE_AND_RESOURCE_SCOPE: <並行卡必填：與同批其他卡無 producer→consumer 等待、獨立 writer／輸出範圍、§2 第 7 項的實際互斥對象（CPU、記憶體、磁碟用量不列）；單卡可省略>
@@ -368,7 +369,7 @@ BRANCH_CLEANUP_AUTHORIZED: <YES／NO>
 - 任何終局（含正常完成、STOP、驗收失敗、來源不符、授權不足）回覆前都先直接覆寫 PERSISTENT_EVIDENCE_ROOT/result.json；含 task_id、task_lifecycle_state（僅 IN_PROGRESS | BLOCKED | COMPLETED | ABORTED）、逐項 AC 結果、exact_remaining_work；BLOCKED 另含 current_blocker、unblock_condition。僅續接既有任務時先複製舊檔為 result.before_<N>.json；回覆列出收據路徑。
 - 每次回覆前（含正常完成、STOP、BLOCKED 與 `/goal` 自動續跑的每一段）把這次回覆全文直接覆寫到 PERSISTENT_EVIDENCE_ROOT/final_reply.md，供 Owner 原樣複製給 Planner。第一行寫 `貼回：<本 Packet 的 TARGET_CONVERSATION 原值>`（沒有此欄改寫 SOURCE_CONVERSATION，都沒有寫 UNKNOWN），接著 `TASK_ID` 與 `task_lifecycle_state`；再用白話寫結論：做了什麼、結果如何、有沒有問題或需要 Owner 決定的事；之後依本節逐項寫到目前為止的累計完整版，不只寫本輪變化。不寫入密碼、金鑰、token 或個人資料。回覆最後兩行依序是 `任務資料夾：<PERSISTENT_EVIDENCE_ROOT 的絕對路徑>` 與 `pbcopy < <final_reply.md 的絕對路徑>`。對話中的完整回報放在單一程式碼區塊，內容與 final_reply.md 逐字相同；程式碼區塊內的路徑點不開。區塊之後（區塊外）另寫兩行 Markdown 連結：「總結檔：[final_reply.md](<final_reply.md 絕對路徑>)」與「任務資料夾：[<TASK_ID>](<PERSISTENT_EVIDENCE_ROOT 絕對路徑>)」，Codex 桌面版會顯示成可點的連結；連結外面不要加反引號，連結裡也不要有反引號，不要用 file://。同一對話中的後續工作（包括採用 Worker 建議的下一步）：屬於既有 TASK_ID 的，照續行規則寫進該任務資料夾與 final_reply.md；不屬於任何任務的（例如彙整表、狀態矩陣），產出檔案放在本對話主任務的資料夾，並在主任務 final_reply.md 新增「後續追加」一節，每輪列出 Owner 原句、結果與產出檔案路徑。Owner 指定只回覆對話時不建立此檔。
 - 依 `SIGNAL_POLICY` 寫 `process_signal`：`ALWAYS` 開始建、重大異常更新、結束完成；`ON_INCIDENT` 僅本次實際 STOP／BLOCKED／ABORTED／驗收失敗／重大異常時寫，正常完成不寫，不補造開始前觀察。有 signal 時回覆附同內容的 `PROCESS_SIGNAL:` JSON 區塊，供無法讀本機 Result 的 Web Planner 判讀。
-  - **條件式身份核對：**僅當本 Task Packet 明確要求產生 `PERSISTENT_EVIDENCE_ROOT/result.json`，且該 Result 將作為現有 Evidence Helper 的直接驗收或後續使用輸入時，Worker 交付前須在本地 Helper 可用環境執行一次唯讀 `evidence-summary` 查詢，並確認輸出 `identity_status: MATCH`。Result 必須有頂層小寫 `task_id`，且值與本 Packet 的 `TASK_ID` 完全相同；更新收據時保留既有 `task_lifecycle_state`、AC 與原始證據。使用已解析的實際值執行：`python3 -B <existing-helper-absolute-path> evidence-summary --repo <canonical-repository> --task-id <exact-task-id> --task-evidence-root <exact-task-evidence-root>`。尖括號只是模板佔位，Worker 須以已解析的實際值替換；不得要求使用者手動提供尚未確認存在的執行路徑。此查詢成功只表示 Packet 與 Result 可讀、Result 為有效 JSON 且 Task 身份相符；不代表任何 AC 已獨立驗證或 Task 首次完成成功。若 Web Planner 等環境沒有本地 Helper 能力，仍依既有文字契約交接，不因此設為 BLOCKED；普通 Task 不執行此查詢。
+  - **條件式身份核對：**僅當本 Task Packet 明確要求產生 `PERSISTENT_EVIDENCE_ROOT/result.json`，且該 Result 將作為現有 Evidence Helper 的直接驗收或後續使用輸入時，Worker 交付前須在本地 Helper 可用環境執行一次唯讀 `evidence-summary` 查詢，並確認輸出 `identity_status: MATCH`。Result 必須有頂層小寫 `task_id`，且值與本 Packet 的 `TASK_ID` 完全相同；更新收據時保留既有 `task_lifecycle_state`、AC 與原始證據。具名 task-local 身份核對使用已解析的實際值執行（不帶 `--repo`）：`python3 -B <existing-helper-absolute-path> evidence-summary --task-id <exact-task-id> --task-evidence-root <exact-task-evidence-root>`。尖括號只是模板佔位，Worker 須以已解析的實際值替換；不得要求使用者手動提供尚未確認存在的執行路徑。只有 Packet 明確授權 repository-wide checkpoint/history inventory 且該查詢必要時，才使用 repo mode 並帶 `--repo <canonical-repository>`；repo mode 會先全域列舉，單加 `--task-id` 不會把它變成 task-local 查詢。此查詢成功只表示 Packet 與 Result 可讀、Result 為有效 JSON 且 Task 身份相符；不代表任何 AC 已獨立驗證或 Task 首次完成成功。若 Web Planner 等環境沒有本地 Helper 能力，仍依既有文字契約交接，不因此設為 BLOCKED；普通 Task 不執行此查詢。
 - 實際載入的規則（含檔案 SHA-256 與是否被 Git 追蹤）、changed paths、實際執行與重用的檢查結果；不列未觀察的通過數。
 - 實作任務回報實際 `IMPLEMENTATION_DEPTH` 與 `DEPTH_SOURCE`（`PLANNER_SUPPLIED`／`SKILL_FALLBACK`）；若由 Fable fallback 選定，簡述採用依據。非實作任務省略此項。
 - 適用時列實際 final HEAD／tree、artifact／receipt locator 與 commit／PR／merge 狀態。
@@ -377,6 +378,7 @@ BRANCH_CLEANUP_AUTHORIZED: <YES／NO>
 
 ## 禁止事項與停止邊界
 <只列本任務的禁止動作，例如不重跑、一次限定操作、不查特定來源、不發布>
+將停止條件標為 `HARD_STOP`（授權、寫入邊界、必要輸入或防覆寫風險）或 `RECORD_ONLY`（不影響目標正確性與必要 AC 的非關鍵觀察，記錄後續行），不得因後者停止。派工前若磁碟低於 P0 門檻或必要上游收據缺失，禁止派送必撞牆的新回測，亦不得重複重試同一張 BLOCKED 卡。
 身份／必要輸入／授權不符、重疊寫入所有權不明、能力缺失或需要新語義決策時，
 停止該任務的後續變更並回報 exact gap；不覆蓋使用者修改、不換入口規避、不擴大範圍。
 已觸發的 stop 依 Fable 保持 final，直到新的適用使用者指示或有效 Delta；
