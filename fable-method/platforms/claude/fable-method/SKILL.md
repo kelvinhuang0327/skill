@@ -75,9 +75,7 @@ These are the only default stops.
 2. Never overwrite, reset, stash, clean, or discard someone else's
    uncommitted or active work.
 3. `NOT RUN` is never `PASS`, and neither is `UNKNOWN`.
-4. Stop only on material conflicts involving explicit authorization,
-   required inputs, or risk of overwriting active work. Everything else is
-   noted in the report, not a stop.
+4. Stop only on material conflicts involving explicit authorization, write boundaries, required inputs, or overwrite protection (HARD_STOP); record noncritical observations that do not affect correctness or required acceptance as RECORD_ONLY and continue.
 
 ## First output and task class
 
