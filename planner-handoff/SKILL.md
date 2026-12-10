@@ -5,6 +5,8 @@ description: "Generate Worker task packets and the accompanying completion/RCA h
 
 # Planner Handoff
 
+> MathStatisticalAnalysis 自 2026-12-09 起停用 Planner／Worker 流程，在該專案不要使用本技能。
+
 Read the bundled [Planner v5.5.1](references/planner-handoff-v5.5.1.md) before preparing the handoff. It is the deployed template for this skill; do not substitute an archived Planner prompt or infer instructions from the current working directory.
 
 The primary user workflow is Owner → Web ChatGPT Planner → task packet → Work Agent. This native skill is an optional Planner-role entry; ordinary Workers consume the generated packet and their applicable project rules, without loading this skill or the full Planner template. Local installation does not configure or activate the owner's Web ChatGPT Planner.

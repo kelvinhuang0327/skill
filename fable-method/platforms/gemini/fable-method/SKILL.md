@@ -1,8 +1,22 @@
 ---
 name: fable-method
 description: Lightweight Fable Worker router. A fresh agent reads the full Task Packet, judges task complexity, and runs the matching flow (FAST - implement, needed test, report; STANDARD - implement, focused verification, report; STANDARD with ENHANCED depth - bounded exploration, implement, correctness verification, report). Use when the user says "/fable-method", "use the fable method", or "approach this like Fable", or for a multi-step task that no task-specific skill covers. Subcommands - plan (stop after the plan), audit (grade finished work), report (rewrite an answer outcome-first).
+  沒有 Packet 的一般需求走 v2 模式
 trigger: /fable-method
 ---
+
+# v2 模式
+
+- **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
+- **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge。
+- **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
+- **硬性界線以專案 `AGENTS.md` 為準：**
+  - 只在自己的 worktree 和分支工作。
+  - 進 `main` 一律開 PR；不合併、不開自動合併、不 push 到 `main`。
+  - 刪檔只能用 `tools/msa_delete.py` 預覽，執行由 Owner 確認。
+  - 寫正式庫只能用 G1 合併指令或開獎同步指令，執行由 Owner 確認。
+  - 不覆蓋別人未提交的改動。
+- 有 `TASK_ID:` 的舊式 Packet，照原本的全文處理。
 
 # The Fable Method
 
