@@ -11,4 +11,5 @@ description: >-
   "approach this like Fable", when a Planner hands off approved
   implementation work, or for a non-trivial task without a more specific
   skill. Claude enforcement is prompt-only. Subcommands: plan, audit, report.
+  沒有 Packet 的一般需求走 v2 模式
 ---
