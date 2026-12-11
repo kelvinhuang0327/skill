@@ -1,6 +1,6 @@
 ---
 name: planner-handoff
-description: "Generate Worker task packets and the accompanying completion/RCA handoff using Planner v5.5.1. Use when explicitly acting as Planner to produce next-task prompts or invoking planner-handoff. Do not use during ordinary Worker execution or routine Worker reporting."
+description: "Not for MathStatisticalAnalysis (retired 2026-12-09). Generate Worker task packets and the accompanying completion/RCA handoff using Planner v5.5.1. Use when explicitly acting as Planner to produce next-task prompts or invoking planner-handoff. Do not use during ordinary Worker execution or routine Worker reporting."
 ---
 
 # Planner Handoff
