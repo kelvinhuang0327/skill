@@ -9,6 +9,11 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
 - **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
 - **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge。
 - **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
+- **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先用一個「已存在就失敗」的動作佔住本任務：
+  - prompt 指定了 run-guard 路徑時，執行 `mkdir <該路徑>`，不加 `-p`。
+  - 沒有指定時：要開分支的任務，用 `git worktree add -b <新分支> <路徑> <基準 commit>`；只寫暫存資料的任務，用 `mkdir <本任務的輸出資料夾>`，不加 `-p`。
+  - 這個動作失敗，代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
+  - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
 - **硬性界線以專案 `AGENTS.md` 為準：**
   - 只在自己的 worktree 和分支工作。
   - 進 `main` 一律開 PR；不合併、不開自動合併、不 push 到 `main`。
