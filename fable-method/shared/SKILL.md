@@ -13,12 +13,22 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
   - 沒有指定時：要開分支的任務，用 `git worktree add -b <新分支> <路徑> <基準 commit>`；只寫暫存資料的任務，用 `mkdir <本任務的輸出資料夾>`，不加 `-p`。
   - 這個動作失敗，代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
   - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
+- **平台已經建好 worktree 時：** 執行環境有時已經把你放進它建立的 worktree，例如 Codex 的 worktree 模式（`~/.codex/worktrees`）。
+  - 這時就在那個 worktree 裡做，不要另建一個。
+  - 它的位置和 `AGENTS.md` 規定的不同，也不要因此停下。
+  - 開分支改用 `git switch -c <新分支> <基準 commit>`。分支已經存在時，照上一條回報 `DUPLICATE_RUN`。
+  - 回報寫出實際的 worktree 路徑。
 - **硬性界線以專案 `AGENTS.md` 為準：**
   - 只在自己的 worktree 和分支工作。
   - 進 `main` 一律開 PR；不合併、不開自動合併、不 push 到 `main`。
   - 刪檔只能用 `tools/msa_delete.py` 預覽，執行由 Owner 確認。
   - 寫正式庫只能用 G1 合併指令或開獎同步指令，執行由 Owner 確認。
   - 不覆蓋別人未提交的改動。
+- **驗收沒過，PR 保持 Draft：**
+  - 標題保留 `[驗收未完成]`。
+  - 每次用 `gh pr edit` 改標題或說明之後，都執行 `gh pr view <號碼> --json isDraft,title` 確認狀態。
+  - 如果被改成 Ready，立刻執行 `gh pr ready <號碼> --undo` 改回 Draft，並在回報寫明。
+  - 驗收全部通過，才拿掉標記並執行 `gh pr ready`。
 - 有 `TASK_ID:` 的舊式 Packet，照原本的全文處理。
 
 # The Fable Method
