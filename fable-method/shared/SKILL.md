@@ -13,6 +13,9 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
   - 沒有指定時：要開分支的任務，用 `git worktree add -b <新分支> <路徑> <基準 commit>`；只寫暫存資料的任務，用 `mkdir <本任務的輸出資料夾>`，不加 `-p`。
   - 這個動作失敗，代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
   - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
+  - run-guard 資料夾的日期一律寫 `YYYYMMDD`（例如 `run-guard-20261211`）。prompt 給的路徑如果寫成 `2026-12-11` 這種格式，先檢查同一天 `run-guard-<YYYYMMDD>/` 底下有沒有同名代號：兩種寫法的資料夾彼此看不到對方，有就視為重複。
+  - 任務要改既有的 PR 或分支時，只用代號擋不住「代號不同、改同一個 PR」的另一個任務。專案有 `tools/msa_run_guard.py` 就用它（`<代號> --pr <號碼>`）；沒有就在同一個 run-guard 資料夾再 `mkdir pr-<號碼>`，分支用 `branch-<分支名>`（分支名裡的 `/` 換成 `__`）。
+  - 這兩個動作都成功，才算佔住。後一個失敗時，前一個已經建好的目錄不要刪（刪檔只能走專案規定的指令）；照上面回報 `DUPLICATE_RUN`，並寫出兩個路徑。
 - **平台已經建好 worktree 時：** 執行環境有時已經把你放進它建立的 worktree，例如 Codex 的 worktree 模式（`~/.codex/worktrees`）。
   - 這時就在那個 worktree 裡做，不要另建一個。
   - 它的位置和 `AGENTS.md` 規定的不同，也不要因此停下。
@@ -27,6 +30,11 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
   - 執行當下在同一個上層資料夾，用同樣的命名模式列出現存的等價目標（例如點名的是 `msa-pytest.abc123`，就列出 `msa-pytest.*`），改在這些目標上執行該步驟。
   - 回報寫明原路徑已不在、用了哪個模式、找到幾個目標。
   - 不要因為原路徑不在，就把這一步回報成無法完成。照模式也找不到任何目標時，這一步記 `NOT RUN`，並寫出用過的模式。
+- **push 被拒、或遠端分支已經前進時：** 任務要 push 到既有的 PR 分支時，別的任務可能同時在改它。
+  - 開工時用 `git ls-remote origin <分支>` 記下遠端的 commit；push 前再查一次。
+  - `git push` 被拒，或遠端的 commit 和開工時不同：立刻停止。不要用 `git pull --rebase`、merge 或 `--force` 把別人的提交併進來再 push。
+  - 你的 commit 留在本機分支。回報 `STATUS: BLOCKED`，寫出遠端現在的 commit、你的起點 commit，以及遠端多出的提交清單（`git log <起點>..origin/<分支> --oneline`）。
+  - prompt 明寫要你接續或併入某個其他任務的提交時，不適用。
 - **硬性界線以專案 `AGENTS.md` 為準：**
   - 只在自己的 worktree 和分支工作。
   - 進 `main` 一律開 PR；不合併、不開自動合併、不 push 到 `main`。
