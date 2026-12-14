@@ -33,9 +33,18 @@ class ResourceGatesPausedRuleTest < Minitest::Test
     end
   end
 
-  def test_codex_disk_guidance_does_not_claim_low_space_blocks_launch
-    text = File.read(File.join(ROOT, 'fable-method/platforms/codex/fable-method/SKILL.md'))
-    refute_includes text, 'prevents the command from starting'
-    assert_includes text, 'low space never blocks the command.'
+  def test_codex_artifact_budget_guidance_applies_only_to_legacy_packets
+    shared = File.read(File.join(ROOT, 'fable-method/shared/SKILL.md'))
+    v2_section = shared.split("## The Fable Method", 2).first
+    assert_includes v2_section, 'Artifact budgets and worktree lifecycle'
+    assert_includes v2_section, '只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段'
+
+    adapter = File.read(File.join(ROOT, 'fable-method/shared/platforms/codex/adapter.md'))
+    assert_includes adapter, 'This section applies only to legacy Task Packets that include a `TASK_ID:` line. In v2 mode, skip this section.'
+    assert_includes adapter, 'low space never blocks the command.'
+
+    generated = File.read(File.join(ROOT, 'fable-method/platforms/codex/fable-method/SKILL.md'))
+    assert_includes generated, '只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段'
+    assert_includes generated, 'This section applies only to legacy Task Packets'
   end
 end

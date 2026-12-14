@@ -1,6 +1,8 @@
 
 ## Artifact budgets and worktree lifecycle
 
+This section applies only to legacy Task Packets that include a `TASK_ID:` line. In v2 mode, skip this section.
+
 At task start, classify the requested workspace as WORKTREE_LIFECYCLE: PERSISTENT_RESEARCH or TEMPORARY_TASK. If the Packet does not decide, use PERSISTENT_RESEARCH. A temporary task worktree may be auto-closed only when the Owner authorized that exact lifecycle before creation and the task records AUTO_CLOSE_AUTHORIZED: YES. This does not authorize cleanup of pre-existing worktrees.
 
 Use create-worktree to prepare and create the exact absent path, branch, base ref, and task ID. For a temporary task, pass --auto-close-authorized only when the Owner approved that lifecycle before creation; the helper writes its one-use record in Git common metadata immediately before creating the worktree. Do not manually create or adopt a different path. An existing worktree has no matching preauthorization record and cannot pass the close helper.

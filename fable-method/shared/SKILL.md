@@ -6,16 +6,16 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
 # v2 模式
 
 - **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
-- **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge。
+- **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge；Codex adapter 的「Artifact budgets and worktree lifecycle」（只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段）。
 - **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
-- **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先用一個「已存在就失敗」的動作佔住本任務：
-  - prompt 指定了 run-guard 路徑時，執行 `mkdir <該路徑>`，不加 `-p`。
-  - 沒有指定時：要開分支的任務，用 `git worktree add -b <新分支> <路徑> <基準 commit>`；只寫暫存資料的任務，用 `mkdir <本任務的輸出資料夾>`，不加 `-p`。
-  - 這個動作失敗，代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
-  - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
-  - run-guard 資料夾的日期一律寫 `YYYYMMDD`（例如 `run-guard-20261211`）。prompt 給的路徑如果寫成 `2026-12-11` 這種格式，先檢查同一天 `run-guard-<YYYYMMDD>/` 底下有沒有同名代號：兩種寫法的資料夾彼此看不到對方，有就視為重複。
-  - 任務要改既有的 PR 或分支時，只用代號擋不住「代號不同、改同一個 PR」的另一個任務。專案有 `tools/msa_run_guard.py` 就用它（`<代號> --pr <號碼>`）；沒有就在同一個 run-guard 資料夾再 `mkdir pr-<號碼>`，分支用 `branch-<分支名>`（分支名裡的 `/` 換成 `__`）。
-  - 這兩個動作都成功，才算佔住。後一個失敗時，前一個已經建好的目錄不要刪（刪檔只能走專案規定的指令）；照上面回報 `DUPLICATE_RUN`，並寫出兩個路徑。
+- **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先檢查專案是否指定防重或啟動工具：
+  - 如果 `AGENTS.md` 指定了防重或啟動工具，只依該規則執行一次，並依該工具回報處理結果。不要另外建立 run-guard 目錄，也不要把 worktree 建立當成防重措施。
+  - 如果專案沒有指定防重或啟動工具，才沿用現有的 `mkdir <路徑>` 防重做法，不加 `-p`：prompt 指定 run-guard 路徑時用該路徑；否則，開分支或改既有 PR／分支的任務使用 `run-guard-YYYYMMDD/<任務代號>`，只寫暫存資料的任務使用本任務的輸出資料夾。要開分支的任務在防重目錄建立後另行建立 worktree。
+    - `mkdir` 失敗代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
+    - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
+    - run-guard 資料夾的日期一律寫 `YYYYMMDD`（例如 `run-guard-20261211`）。prompt 給的路徑如果寫成 `2026-12-11` 這種格式，先檢查同一天 `run-guard-<YYYYMMDD>/` 底下有沒有同名代號：兩種寫法的資料夾彼此看不到對方，有就視為重複。
+    - 任務要改既有的 PR 或分支時，只用代號擋不住「代號不同、改同一個 PR」的另一個任務。專案未指定工具時，再於同一個 run-guard 資料夾用 `mkdir pr-<號碼>`，分支用 `branch-<分支名>`（分支名裡的 `/` 換成 `__`）。
+    - 主防重目錄和 PR／分支目錄都成功建立，才算佔住。後一個失敗時，前一個已經建好的目錄不要刪；照上面回報 `DUPLICATE_RUN`，並寫出兩個路徑。
 - **平台已經建好 worktree 時：** 執行環境有時已經把你放進它建立的 worktree，例如 Codex 的 worktree 模式（`~/.codex/worktrees`）。
   - 這時就在那個 worktree 裡做，不要另建一個。
   - 它的位置和 `AGENTS.md` 規定的不同，也不要因此停下。
@@ -26,26 +26,17 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
   - 不要停下來問能不能開 follow-up PR；這屬於原任務的範圍。
   - 不要 push 到已合併的分支，也不要改寫已合併的 PR。
   - 回報寫出新分支、follow-up PR 號碼和已合併的原 PR 號碼。
-- **驗收指定的暫存路徑已經不在時：** 驗收步驟點名的暫存路徑（系統暫存資料夾、pytest 的 basetemp 等），可能在你執行前就被清掉。
-  - 執行當下在同一個上層資料夾，用同樣的命名模式列出現存的等價目標（例如點名的是 `msa-pytest.abc123`，就列出 `msa-pytest.*`），改在這些目標上執行該步驟。
-  - 回報寫明原路徑已不在、用了哪個模式、找到幾個目標。
-  - 不要因為原路徑不在，就把這一步回報成無法完成。照模式也找不到任何目標時，這一步記 `NOT RUN`，並寫出用過的模式。
-- **push 被拒、或遠端分支已經前進時：** 任務要 push 到既有的 PR 分支時，別的任務可能同時在改它。
-  - 開工時用 `git ls-remote origin <分支>` 記下遠端的 commit；push 前再查一次。
-  - `git push` 被拒，或遠端的 commit 和開工時不同：立刻停止。不要用 `git pull --rebase`、merge 或 `--force` 把別人的提交併進來再 push。
-  - 你的 commit 留在本機分支。回報 `STATUS: BLOCKED`，寫出遠端現在的 commit、你的起點 commit，以及遠端多出的提交清單（`git log <起點>..origin/<分支> --oneline`）。
-  - prompt 明寫要你接續或併入某個其他任務的提交時，不適用。
+- **驗收指定的暫存路徑已經不在時：** 只有能證明替代目標的來源與任務身份相符（由同一個任務建立，且內容對得上）時，才可以使用替代目標；證明不了就記 `NOT RUN`，並寫出原路徑。
+- **push 被拒或遠端分支已經前進時：** 區分基準分支與同一個 PR 分支。
+  - 開工時和 push 前都用 `git ls-remote origin <分支>` 記下遠端 commit。
+  - 基準分支（`main`／`master`）前進時，可以把基準分支合進自己的 PR 分支後再推送。
+  - 同一個 PR 分支在開工後被別人推了新提交，或 `git push` 被拒時，立刻停止並回報 `STATUS: BLOCKED`。保留本機提交，不要用 `git pull --rebase`、merge 或 `--force` 併入別人的提交再推送；回報目前遠端 commit、開工時的 commit，以及遠端新增提交清單（`git log <開工 commit>..origin/<分支> --oneline`）。
 - **硬性界線以專案 `AGENTS.md` 為準：**
+  - 照專案 `AGENTS.md` 工作。
   - 只在自己的 worktree 和分支工作。
-  - 進 `main` 一律開 PR；不合併、不開自動合併、不 push 到 `main`。
-  - 刪檔只能用 `tools/msa_delete.py` 預覽，執行由 Owner 確認。
-  - 寫正式庫只能用 G1 合併指令或開獎同步指令，執行由 Owner 確認。
+  - 進主線一律開 PR；不合併、不 push 到主線。
   - 不覆蓋別人未提交的改動。
-- **驗收沒過，PR 保持 Draft：**
-  - 標題保留 `[驗收未完成]`。
-  - 每次用 `gh pr edit` 改標題或說明之後，都執行 `gh pr view <號碼> --json isDraft,title` 確認狀態。
-  - 如果被改成 Ready，立刻執行 `gh pr ready <號碼> --undo` 改回 Draft，並在回報寫明。
-  - 驗收全部通過，才拿掉標記並執行 `gh pr ready`。
+- PR 的 Draft／Ready 和標題照專案 AGENTS.md。只改自己開的 PR；不得撤銷不是本對話做的狀態變更，包括 Owner 在網頁上的變更。
 - 有 `TASK_ID:` 的舊式 Packet，照原本的全文處理。
 
 # The Fable Method

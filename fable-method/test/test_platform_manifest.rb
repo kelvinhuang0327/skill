@@ -88,18 +88,23 @@ class PlatformManifestTest < Minitest::Test
     assert_equal 0o644, File.stat(File.join(ROOT, fingerprint['source'])).mode & 0o777
     assert_equal 0o644, File.stat(File.join(ROOT, artifact_controls['source'])).mode & 0o777
     assert_match(/elsif mode == :continue_paused_run\s+require_relative ['"]paused_run_continuation['"]/, launcher_bytes)
-    assert_includes rendered.fetch('SKILL.md'), "Git blob `#{launcher['git_blob']}`"
-    assert_includes rendered.fetch('SKILL.md'), 'loaded only for `--continue-paused-run`'
-    assert_includes rendered.fetch('SKILL.md'), '**Installed Runtime:**'
-    assert_includes rendered.fetch('SKILL.md'), '**Live Activation:** NOT RUN'
-    assert_includes rendered.fetch('SKILL.md'), 'A documentation-only bundle is not Runtime Distribution Ready'
-    assert_includes rendered.fetch('SKILL.md'), "SHA-256 `#{artifact_controls['sha256']}`"
-    assert_includes rendered.fetch('SKILL.md'), 'Artifact budgets and worktree lifecycle'
+    rendered_skill = rendered.fetch('SKILL.md').dup.force_encoding(Encoding::UTF_8)
+    assert_includes rendered_skill, "Git blob `#{launcher['git_blob']}`"
+    assert_includes rendered_skill, 'loaded only for `--continue-paused-run`'
+    assert_includes rendered_skill, '**Installed Runtime:**'
+    assert_includes rendered_skill, '**Live Activation:** NOT RUN'
+    assert_includes rendered_skill, 'A documentation-only bundle is not Runtime Distribution Ready'
+    assert_includes rendered_skill, "SHA-256 `#{artifact_controls['sha256']}`"
+    assert_includes rendered_skill, 'Artifact budgets and worktree lifecycle'
+    assert_includes rendered_skill, 'v2 跳過這段'
+    assert_includes rendered_skill, 'This section applies only to legacy Task Packets'
+    assert_includes rendered_skill, 'low space never blocks the command.'
 
     claude = @model.render(ROOT, 'fable-method', 'claude')
     refute claude.key?('scripts/task_checkpoint.rb')
     refute claude.key?('scripts/fable_artifact_controls.py')
-    refute_includes claude.fetch('SKILL.md'), 'Artifact budgets and worktree lifecycle'
+    refute_includes claude.fetch('SKILL.md'), 'This section applies only to legacy Task Packets'
+    refute_includes claude.fetch('SKILL.md'), 'low space never blocks the command.'
     refute_includes claude.fetch('SKILL.md'), 'Codex Runtime Materialization'
   end
 
