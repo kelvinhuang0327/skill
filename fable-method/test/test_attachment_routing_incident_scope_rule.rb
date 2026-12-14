@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class AttachmentRoutingIncidentScopeRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -38,7 +39,7 @@ class AttachmentRoutingIncidentScopeRuleTest < Minitest::Test
 
   def test_attachment_routing_and_incident_scope_rules_appear_once_in_their_sections
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       first_output = skill.index("## First output and task class\n")
       first_text_fence = skill.index("```text\n", first_output)
       receipt = skill.index("### Task receipt\n")

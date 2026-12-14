@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class CheckoutPreservationConcurrencyRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -24,7 +25,7 @@ class CheckoutPreservationConcurrencyRuleTest < Minitest::Test
 
   def test_checkout_preservation_rule_covers_owner_agents_and_all_generated_platforms
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       execution = skill.index("## Execution\n")
       verification = skill.index("## Verification\n")
 

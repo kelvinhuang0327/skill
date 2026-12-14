@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class EvidenceSummaryOptionalRepoRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -15,7 +16,7 @@ class EvidenceSummaryOptionalRepoRuleTest < Minitest::Test
 
   def test_optional_repo_instruction_appears_once_inside_task_receipt
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       receipt = skill.index("### Task receipt\n")
       triggers = skill.index("## Explicit Packet triggers\n")
 

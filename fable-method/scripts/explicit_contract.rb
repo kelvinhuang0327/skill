@@ -63,6 +63,7 @@ module Fable
       def live_paths
         {
           skill: File.join(SHARED_ROOT, 'SKILL.md'),
+          packet_flow: File.join(SHARED_ROOT, 'references', 'packet-flow.md'),
           implementation_depth: File.join(SHARED_ROOT, 'references', 'implementation-depth.md'),
           reporting: File.join(SHARED_ROOT, 'references', 'reporting.md'),
           operational_gates: File.join(SHARED_ROOT, 'references', 'operational-gates.md')
@@ -70,7 +71,11 @@ module Fable
       end
 
       def skill(contract = nil)
-        contract || File.read(live_paths[:skill], encoding: 'UTF-8')
+        return contract unless contract.nil?
+
+        [live_paths[:skill], live_paths[:packet_flow]].map do |path|
+          File.read(path, encoding: 'UTF-8')
+        end.join("\n")
       end
 
       def implementation_depth(contract = nil)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class ProtectedRunNativeWritesRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -28,7 +29,7 @@ class ProtectedRunNativeWritesRuleTest < Minitest::Test
 
   def test_protected_run_native_writes_rule_appears_once_inside_execution
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       execution = skill.index("## Execution\n")
       verification = skill.index("## Verification\n")
 

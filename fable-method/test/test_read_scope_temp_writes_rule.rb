@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class ReadScopeTempWritesRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -33,7 +34,7 @@ class ReadScopeTempWritesRuleTest < Minitest::Test
 
   def test_temp_write_and_read_scope_rules_appear_once_in_execution_order
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       execution = skill.index("## Execution\n")
       verification = skill.index("## Verification\n")
 

@@ -456,7 +456,9 @@ module Fable
         execution_evidence = runtime_assets.find { |asset| asset['id'] == 'execution_evidence_fingerprint' }
         artifact_controls = runtime_assets.find { |asset| asset['id'] == 'artifact_controls' }
         fail Error, 'Codex runtime asset contract is incomplete' unless launcher && companion && execution_evidence && artifact_controls
-        files['SKILL.md'] += <<~RUNTIME
+        runtime_reference = 'references/codex-packet-runtime.md'
+        fail Error, 'Codex packet runtime reference is missing' unless files.key?(runtime_reference)
+        files[runtime_reference] += <<~RUNTIME
 
           ## Codex Runtime Materialization
 

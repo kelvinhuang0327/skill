@@ -98,4 +98,6 @@ done
 [[ -n "$mode" ]] || usage
 (( skill_count <= 1 )) || die '--skill may be given at most once'
 assert_repository_identity
+# The manifest renderer syncs each platform bundle as a unit, including its
+# manifest-declared references and runtime assets.
 exec ruby "$SCRIPT_DIR/platform_manifest.rb" --sync "$MANIFEST" "$skill" "$REPOSITORY_ROOT" "$mode"

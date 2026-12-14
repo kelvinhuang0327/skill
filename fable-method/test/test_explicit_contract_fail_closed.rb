@@ -5,6 +5,7 @@ require 'open3'
 require 'rbconfig'
 require 'tempfile'
 require_relative '../scripts/explicit_contract'
+require_relative 'support/packet_flow_bundle'
 
 # Fail-closed binding for five explicit /fable-method Worker contract
 # semantics. Tests invoke the shipped parser on live canonical files.
@@ -50,6 +51,7 @@ class ExplicitContractFailClosedTest < Minitest::Test
   def test_parser_reads_live_canonical_files
     paths = Parser.live_paths
     assert_equal File.expand_path('../shared/SKILL.md', __dir__), paths[:skill]
+    assert_equal File.expand_path('../shared/references/packet-flow.md', __dir__), paths[:packet_flow]
     assert_equal File.expand_path('../shared/references/implementation-depth.md', __dir__),
                  paths[:implementation_depth]
     assert_equal File.expand_path('../shared/references/reporting.md', __dir__), paths[:reporting]
@@ -1058,7 +1060,11 @@ class ExplicitContractFailClosedTest < Minitest::Test
 
   def canonical_contract_section(relative_path, heading)
     path = File.expand_path("../shared/#{relative_path}", __dir__)
-    text = File.read(path, encoding: 'UTF-8')
+    text = if relative_path == 'SKILL.md'
+             PacketFlowBundle.read(File.expand_path('../..', __dir__), 'fable-method/shared/SKILL.md')
+           else
+             File.read(path, encoding: 'UTF-8')
+           end
     section = text.split("## #{heading}\n", 2)[1]
     refute_nil section, "missing canonical section: #{relative_path} / #{heading}"
     section.split(/^## /, 2).first.gsub(/\s+/, ' ')

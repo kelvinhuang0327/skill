@@ -274,9 +274,13 @@ module Fable
         file_target = target.split('#', 2).first
         intended_root_path = @repository_root.join(intended_root).cleanpath
         source_file = @repository_root.join(source_path)
+        # packet-flow.md preserves the original SKILL.md text byte-for-byte,
+        # including its skill-root-relative `references/...` links.
+        link_directory = File.basename(source_path) == 'packet-flow.md' ?
+          intended_root_path : source_file.dirname
         target_path = Pathname.new(file_target).absolute? ?
           Pathname.new(file_target).cleanpath :
-          source_file.dirname.join(file_target).cleanpath
+          link_directory.join(file_target).cleanpath
 
         unless path_within_tree?(target_path, intended_root_path)
           violation!(

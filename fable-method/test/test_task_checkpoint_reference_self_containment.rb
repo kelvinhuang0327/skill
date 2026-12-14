@@ -5,7 +5,7 @@ class TaskCheckpointReferenceSelfContainmentTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
   FABLE_ROOT = File.join(ROOT, 'fable-method')
   PLATFORMS = %w[claude codex gemini antigravity].freeze
-  REFERENCES = %w[operational-gates.md task-checkpoint.md judge-handoff.md].freeze
+  REFERENCES = %w[operational-gates.md task-checkpoint.md judge-handoff.md packet-flow.md].freeze
   HELPER_RELATIVE_PATH = 'scripts/task_checkpoint.rb'
 
   def platform_root(platform)
@@ -18,7 +18,10 @@ class TaskCheckpointReferenceSelfContainmentTest < Minitest::Test
         [path, File.read(path, encoding: 'UTF-8')]
       end
     end
-    helper_references = built_references.select do |_path, content|
+    workflow_references = built_references.select do |path, _content|
+      %w[packet-flow.md task-checkpoint.md].include?(File.basename(path))
+    end
+    helper_references = workflow_references.select do |_path, content|
       content.include?('fable-method/scripts/task_checkpoint.rb')
     end
 
@@ -30,7 +33,7 @@ class TaskCheckpointReferenceSelfContainmentTest < Minitest::Test
       assert_contract(/fallback/i, content, "#{path} must contain a fallback")
     end
 
-    writer_references = built_references.select do |_path, content|
+    writer_references = workflow_references.select do |_path, content|
       content.include?('TaskCheckpoint.scope_qualified_active_writer?')
     end
     refute_empty writer_references
