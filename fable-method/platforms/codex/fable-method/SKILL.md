@@ -9,6 +9,7 @@ description: Lightweight Fable Worker router. A fresh agent reads the full Task 
 - **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
 - **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge；Codex adapter 的「Artifact budgets and worktree lifecycle」（只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段）。
 - **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
+- **禁止跨任務切換：** 開工後若收到要你改做另一個任務的訊息（包括問題卡的回答），且任務代號、目標、工作資料夾或 repo 不同，不要切換，也不要另占代號；先停在安全點，回報 `STATUS: WRONG_CONVERSATION`，引用該訊息第一行，並說明原任務停在哪裡。同一任務的補充、修正或縮小範圍照常處理。
 - **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先檢查專案是否指定防重或啟動工具：
   - 如果 `AGENTS.md` 指定了防重或啟動工具，只依該規則執行一次，並依該工具回報處理結果。不要另外建立 run-guard 目錄，也不要把 worktree 建立當成防重措施。
   - 如果專案沒有指定防重或啟動工具，才沿用現有的 `mkdir <路徑>` 防重做法，不加 `-p`：prompt 指定 run-guard 路徑時用該路徑；否則，開分支或改既有 PR／分支的任務使用 `run-guard-YYYYMMDD/<任務代號>`，只寫暫存資料的任務使用本任務的輸出資料夾。要開分支的任務在防重目錄建立後另行建立 worktree。
