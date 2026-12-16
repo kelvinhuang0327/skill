@@ -1,10 +1,11 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class ProductionMutationIncidentContractTest < Minitest::Test
   SHARED_ROOT = File.expand_path('../shared', __dir__)
-  SKILL = File.read(File.join(SHARED_ROOT, 'SKILL.md'))
+  SKILL = PacketFlowBundle.read(File.expand_path('../..', __dir__), 'fable-method/shared/SKILL.md')
   OPERATIONAL_GATES = File.read(File.join(SHARED_ROOT, 'references', 'operational-gates.md'))
   REPORTING = File.read(File.join(SHARED_ROOT, 'references', 'reporting.md'))
   TASK_CHECKPOINT = File.read(File.join(SHARED_ROOT, 'references', 'task-checkpoint.md'))

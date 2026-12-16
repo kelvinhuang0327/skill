@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class ResourceGatesPausedRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -13,7 +14,7 @@ class ResourceGatesPausedRuleTest < Minitest::Test
 
   def test_paused_lease_rule_occurs_once_in_shared_and_all_four_platforms
     BASES.each do |base|
-      text = File.read(File.join(ROOT, base, 'SKILL.md')).gsub(/\s+/, ' ')
+      text = PacketFlowBundle.read(ROOT, File.join(base, 'SKILL.md')).gsub(/\s+/, ' ')
       assert_equal 1, text.scan(Regexp.new(Regexp.escape(RULE.gsub(/\s+/, ' ')))).length, base
     end
   end
@@ -35,16 +36,21 @@ class ResourceGatesPausedRuleTest < Minitest::Test
 
   def test_codex_artifact_budget_guidance_applies_only_to_legacy_packets
     shared = File.read(File.join(ROOT, 'fable-method/shared/SKILL.md'))
-    v2_section = shared.split("## The Fable Method", 2).first
+    v2_section = shared.split("## Hard boundaries\n", 2).first
     assert_includes v2_section, 'Artifact budgets and worktree lifecycle'
     assert_includes v2_section, '只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段'
 
     adapter = File.read(File.join(ROOT, 'fable-method/shared/platforms/codex/adapter.md'))
-    assert_includes adapter, 'This section applies only to legacy Task Packets that include a `TASK_ID:` line. In v2 mode, skip this section.'
-    assert_includes adapter, 'low space never blocks the command.'
+    assert_includes adapter, 'references/codex-packet-runtime.md'
+    codex_runtime = File.read(File.join(ROOT, 'fable-method/shared/platforms/codex/references/codex-packet-runtime.md'))
+    assert_includes codex_runtime, 'This section applies only to legacy Task Packets that include a `TASK_ID:` line. In v2 mode, skip this section.'
+    assert_includes codex_runtime, 'low space never blocks the command.'
 
     generated = File.read(File.join(ROOT, 'fable-method/platforms/codex/fable-method/SKILL.md'))
-    assert_includes generated, '只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段'
-    assert_includes generated, 'This section applies only to legacy Task Packets'
+    assert_includes generated, 'references/codex-packet-runtime.md'
+    refute_includes generated, 'This section applies only to legacy Task Packets'
+    generated_reference = File.read(File.join(ROOT, 'fable-method/platforms/codex/fable-method/references/codex-packet-runtime.md'))
+    assert_includes generated_reference, 'This section applies only to legacy Task Packets'
+    assert_includes generated_reference, 'Codex Runtime Materialization'
   end
 end

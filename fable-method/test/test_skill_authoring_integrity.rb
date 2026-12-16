@@ -5,6 +5,7 @@ require 'open3'
 require 'pathname'
 require 'tmpdir'
 require_relative '../scripts/skill_authoring_integrity'
+require_relative 'support/packet_flow_bundle'
 
 class SkillAuthoringIntegrityTest < Minitest::Test
   Integrity = Fable::SkillAuthoringIntegrity
@@ -36,8 +37,8 @@ class SkillAuthoringIntegrityTest < Minitest::Test
   end
 
   def test_named_read_only_entry_scope_is_materialized_for_all_platforms
-    paths = [ROOT.join('fable-method/shared/SKILL.md')] + %w[codex claude gemini antigravity].map do |platform|
-      ROOT.join("fable-method/platforms/#{platform}/fable-method/SKILL.md")
+    paths = ['fable-method/shared/SKILL.md'] + %w[codex claude gemini antigravity].map do |platform|
+      "fable-method/platforms/#{platform}/fable-method/SKILL.md"
     end
     fragments = [
       <<~'TEXT'.chomp,
@@ -54,14 +55,14 @@ class SkillAuthoringIntegrityTest < Minitest::Test
     ]
 
     paths.each do |path|
-      contents = File.read(path)
-      fragments.each { |fragment| assert_includes contents, fragment, path.to_s }
+      contents = PacketFlowBundle.read(ROOT.to_s, path)
+      fragments.each { |fragment| assert_includes contents, fragment, path }
     end
   end
 
   def test_git_storage_scope_contract_is_materialized_for_all_platforms
-    paths = [ROOT.join('fable-method/shared/SKILL.md')] + %w[codex claude gemini antigravity].map do |platform|
-      ROOT.join("fable-method/platforms/#{platform}/fable-method/SKILL.md")
+    paths = ['fable-method/shared/SKILL.md'] + %w[codex claude gemini antigravity].map do |platform|
+      "fable-method/platforms/#{platform}/fable-method/SKILL.md"
     end
     fragments = [
       '`GIT_INDEX_FILE` selects',
@@ -73,8 +74,8 @@ class SkillAuthoringIntegrityTest < Minitest::Test
     ]
 
     paths.each do |path|
-      contents = File.read(path)
-      fragments.each { |fragment| assert_includes contents, fragment, path.to_s }
+      contents = PacketFlowBundle.read(ROOT.to_s, path)
+      fragments.each { |fragment| assert_includes contents, fragment, path }
     end
   end
 
@@ -315,6 +316,12 @@ class SkillAuthoringIntegrityTest < Minitest::Test
       canonical.open('a') { |f| f.write("\n[external](https://example.test/missing)\n[mail](mailto:test@example.test)\n```\n[example](missing.md)\n```\n") }
       assert validator(root).validate_markdown_links!
     end
+  end
+
+  def test_packet_flow_preserves_skill_root_relative_reference_links
+    packet_flow = File.read(ROOT.join('fable-method/shared/references/packet-flow.md'))
+    assert_includes packet_flow, '[implementation-depth](references/implementation-depth.md)'
+    assert validator(ROOT).validate_markdown_links!
   end
 
   def test_broken_inline_and_reference_links_and_path_escape_fail

@@ -24,6 +24,7 @@ skills:
       - fable-method/shared/references/generic-ranking.md
       - fable-method/shared/references/implementation-depth.md
       - fable-method/shared/references/operational-gates.md
+      - fable-method/shared/references/packet-flow.md
       - fable-method/shared/references/judge-handoff.md
       - fable-method/shared/references/memory-boundary.md
       - fable-method/shared/references/property-based-verification.md
@@ -38,7 +39,9 @@ skills:
       frontmatter_source: fable-method/shared/platforms/codex/frontmatter.md
       adapter_sources:
       - fable-method/shared/platforms/codex/adapter.md
-      reference_overrides: []
+      reference_overrides:
+      - source: fable-method/shared/platforms/codex/references/codex-packet-runtime.md
+        destination: references/codex-packet-runtime.md
       runtime_assets:
       - id: task_checkpoint
         role: launcher

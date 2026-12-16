@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class ReceiptSignalInvalidRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -25,7 +26,7 @@ class ReceiptSignalInvalidRuleTest < Minitest::Test
 
   def test_invalid_signal_rule_appears_once_inside_task_receipt_in_all_skills
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       receipt = skill.index("### Task receipt\n")
       explicit_triggers = skill.index("## Explicit Packet triggers\n")
       rule = skill.index(REQUIRED_RULE)

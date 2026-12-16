@@ -2,11 +2,12 @@
 
 require 'minitest/autorun'
 require_relative 'support/contract_fixtures'
+require_relative 'support/packet_flow_bundle'
 
 class ResourceBudgetAndRcaContractTest < Minitest::Test
   include ContractFixtures
   SHARED_ROOT = File.expand_path('../shared', __dir__)
-  SKILL = File.read(File.join(SHARED_ROOT, 'SKILL.md'))
+  SKILL = PacketFlowBundle.read(File.expand_path('../..', __dir__), 'fable-method/shared/SKILL.md')
   OPERATIONAL_GATES = File.read(File.join(SHARED_ROOT, 'references', 'operational-gates.md'))
   FLOWCHARTS = File.read(File.join(SHARED_ROOT, 'references', 'flowcharts.md'))
   FAILURE_MODES = File.read(File.join(SHARED_ROOT, 'references', 'failure-modes.md'))

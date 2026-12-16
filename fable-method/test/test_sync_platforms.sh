@@ -17,16 +17,6 @@ Dir.mktmpdir('fable-sync-platforms-') do |tmp|
   tmp = File.realpath(tmp)
   %w[fable-method fable-judge].each { |skill| FileUtils.cp_r(File.join(root, skill), tmp) }
   codex_dir = File.join(tmp, 'fable-method/platforms/codex/fable-method')
-  %w[scripts/task_checkpoint.rb scripts/paused_run_continuation.rb scripts/fable_artifact_controls.py].each do |relative|
-    FileUtils.rm_f(File.join(codex_dir, relative))
-  end
-  scripts_dir = File.join(codex_dir, 'scripts')
-  Dir.rmdir(scripts_dir) if Dir.exist?(scripts_dir) && Dir.empty?(scripts_dir)
-  codex_skill = File.join(codex_dir, 'SKILL.md')
-  skill_bytes = File.read(codex_skill)
-  if skill_bytes.include?("\n## Codex Runtime Materialization\n")
-    File.write(codex_skill, skill_bytes.split("\n## Codex Runtime Materialization\n", 2).first + "\n")
-  end
   %w[fable-method/scripts/sync-platforms.sh fable-method/scripts/platform_manifest.rb fable-method/platforms.yaml].each do |rel|
     path = File.join(tmp, rel)
     File.write(path, File.read(path).gsub('/Users/kelvin/VibeCoding-WorkSpace/skill', tmp))
@@ -38,6 +28,13 @@ Dir.mktmpdir('fable-sync-platforms-') do |tmp|
     output, status = Open3.capture2e('bash', script, *args)
     [status.success?, output]
   end
+  initial = run.call('--write', '--skill', 'fable-method')
+  raise initial[1] unless initial[0]
+  %w[scripts/task_checkpoint.rb scripts/paused_run_continuation.rb scripts/fable_artifact_controls.py].each do |relative|
+    FileUtils.rm_f(File.join(codex_dir, relative))
+  end
+  scripts_dir = File.join(codex_dir, 'scripts')
+  Dir.rmdir(scripts_dir) if Dir.exist?(scripts_dir) && Dir.empty?(scripts_dir)
   digest = lambda do |skill|
     Dir.glob(File.join(tmp, "fable-method/platforms/*/#{skill}/**/*"), File::FNM_DOTMATCH).select { |f| File.file?(f) }.sort.to_h do |f|
       [f.delete_prefix(tmp), [Digest::SHA256.file(f).hexdigest, File.stat(f).mode]]
@@ -68,10 +65,11 @@ Dir.mktmpdir('fable-sync-platforms-') do |tmp|
   check.call(Digest::SHA1.hexdigest("blob #{launcher_bytes.bytesize}\0#{launcher_bytes}") == 'f603a0ac237f6870df47b63519851e0c911298ca' && (File.stat(launcher).mode & 0o777) == 0o755, 'Codex launcher bytes and executable mode match the source pin')
   check.call(Digest::SHA256.hexdigest(companion_bytes) == 'f84247658a111c433252d0dbe6336fd12ac22bbd7ce9aaae8425a7154fa1b1a0' && (File.stat(companion).mode & 0o777) == 0o644, 'companion bytes and mode match the versioned runtime asset pin')
   check.call(Digest::SHA256.hexdigest(artifact_controls_bytes) == 'd56739ab975264f868f6edbd9d69ba599e319cb45e0ec21d8bc7159e94176045' && (File.stat(artifact_controls).mode & 0o777) == 0o644, 'artifact controls bytes and mode match the declared helper asset')
-  skill_pin = File.read(File.join(codex_dir, 'SKILL.md')).match(/is pinned to Git blob `([0-9a-f]{40})` from commit/)
-  check.call(skill_pin && skill_pin[1] == 'f603a0ac237f6870df47b63519851e0c911298ca', 'generated Codex SKILL.md pin matches the launcher blob')
+  codex_runtime_reference = File.read(File.join(codex_dir, 'references/codex-packet-runtime.md'))
+  skill_pin = codex_runtime_reference.match(/is pinned to Git blob `([0-9a-f]{40})` from commit/)
+  check.call(skill_pin && skill_pin[1] == 'f603a0ac237f6870df47b63519851e0c911298ca', 'generated Codex Packet runtime reference pin matches the launcher blob')
   generated_skill = File.read(File.join(codex_dir, 'SKILL.md'))
-  check.call(generated_skill.include?('artifact_controls.py') && generated_skill.include?('Artifact budgets and worktree lifecycle') && generated_skill.include?('v2 跳過這段') && generated_skill.include?('This section applies only to legacy Task Packets') && generated_skill.include?('low space never blocks the command.'), 'generated Codex skill keeps artifact controls for legacy Packets and marks the section as skipped in v2')
+  check.call(generated_skill.include?('references/codex-packet-runtime.md') && generated_skill.include?('v2 跳過這段') && !generated_skill.include?('Codex Runtime Materialization') && codex_runtime_reference.include?('artifact_controls.py') && codex_runtime_reference.include?('Artifact budgets and worktree lifecycle') && codex_runtime_reference.include?('This section applies only to legacy Task Packets') && codex_runtime_reference.include?('low space never blocks the command.'), 'Codex Packet runtime guidance is materialized in its reference')
   check.call(run.call('--check', '--skill', 'fable-method')[0], 'complete Method materialization passes NO_DRIFT check')
   method_after = digest.call('fable-method')
   check.call(run.call('--write', '--skill', 'fable-method')[0] && method_after == digest.call('fable-method'), 'Codex runtime output is reproducible across writes')
@@ -102,7 +100,7 @@ Dir.mktmpdir('fable-sync-platforms-') do |tmp|
   judge_changed = digest.call('fable-judge')
   method_source = File.join(tmp, 'fable-method/shared/SKILL.md')
   method_source_before = File.binread(method_source)
-  method_source_after = method_source_before.sub("# The Fable Method\n", "# The Fable Method (fixture)\n")
+  method_source_after = method_source_before.sub("# v2 模式\n".b, "# v2 模式 (fixture)\n".b)
   raise 'Method fixture mutation did not change source bytes' if method_source_after == method_source_before
   File.binwrite(method_source, method_source_after)
   check.call(run.call('--write', '--skill', 'fable-method')[0], 'Method-only source change generates')

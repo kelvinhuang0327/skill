@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require_relative 'support/packet_flow_bundle'
 
 class CompletenessCountRuleTest < Minitest::Test
   ROOT = File.expand_path('../..', __dir__)
@@ -27,7 +28,7 @@ class CompletenessCountRuleTest < Minitest::Test
 
   def test_expected_and_produced_count_rule_appears_once_in_verification
     SKILLS.each do |relative_path|
-      skill = File.read(File.join(ROOT, relative_path))
+      skill = PacketFlowBundle.read(ROOT, relative_path)
       verification = skill.index("## Verification\n")
       report = skill.index("## Report\n")
 
