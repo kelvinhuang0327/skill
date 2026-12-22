@@ -3,6 +3,7 @@
 ## Contents
 
 - [Compact Worker report](#compact-worker-report)
+- [Optional task-status handoff](#optional-task-status-handoff)
 - [Optional improvement feedback](#optional-improvement-feedback)
 - [Evidence labels](#evidence-labels)
 - [Platform consumer evidence view](#platform-consumer-evidence-view)
@@ -43,6 +44,55 @@ If a prescribed follow-up was deliberately not taken, name it as:
 ```text
 PENDING: <action> - awaiting your authorization
 ```
+
+## Optional task-status handoff
+
+Use this only when a task has an established identity and its owner or a
+connected status view requests a structured handoff. Ordinary questions,
+planning, and tasks without a tracking destination keep the compact report;
+do not create a task file, event, heartbeat, or service by default.
+
+Append this small source record when requested:
+
+```text
+task_id: <stable task identifier>
+REPO: <repository identifier>
+ATTEMPT: <1-based; keep the same value for a handoff, increment only for a retry>
+REVISION: <exact commit or null>
+SCOPE: <what this report covers>
+SOURCE_PROVIDER: <codex | claude | gemini | dot | muse>
+ACTOR: <verified safe alias or null>
+MODEL: <exact verified model or null>
+MODEL_REF: <safe supporting reference, only when MODEL is known>
+OBSERVED_AT: <time the reported state was actually observed, with timezone>
+STATE: <IN_PROGRESS | BLOCKED | REPORTED>
+SUMMARY: <what changed or was observed>
+BLOCKER: <specific reason or null>
+NEXT_STEP: <specific next action or null>
+EVIDENCE: <authorized safe evidence references or none>
+NOT_RUN: <unrun checks or none>
+VERIFICATION: null
+```
+
+An adapter or receiving system creates a stable `event_id`, a safe
+`source_ref` when the source can be identified, and `published_at`; the Worker
+must not invent the import time or reuse a conversation identifier as an
+event identifier. Keep `observed_at` separate from report creation time and
+file modification time. Do not report
+`IN_PROGRESS` without evidence that work actually started and a current
+observation. A `BLOCKED` record needs both its reason and a concrete next step.
+Worker `VERIFIED` results describe its own checks; `REPORTED` does not mean
+independently accepted. A separate verifier records acceptance for the exact
+task, attempt, revision, and scope; a Worker report, PR, or CI result cannot
+mark itself accepted.
+
+Use `null` or `UNKNOWN` for unverified actor or model; never infer them from a
+platform default, title, branch, or account. Add `MODEL_REF` only for a known
+model. Include evidence only when the receiving destination is allowed to see
+it; keep private paths, raw conversations, logs, account details, and secrets
+in their original private location. The receiving adapter applies its own
+schema, privacy, length, and stale-time rules; this shared format does not
+replace those contracts or authorize writing to a destination.
 
 ## Optional improvement feedback
 
