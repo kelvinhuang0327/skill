@@ -186,6 +186,19 @@ class SkillAuthoringIntegrityTest < Minitest::Test
       assert_includes contents, 'When task-local step outputs exist, derive cumulative action and no-action'
       assert_includes contents, 'alone cannot establish whether an action occurred.'
       assert_includes contents, '`REUSED_EXACT_TREE_EVIDENCE`'
+      assert_includes contents, 'Use this only when a task has an established identity'
+      assert_includes contents, 'do not create a task file, event, heartbeat, or service by default.'
+      assert_includes contents, 'ATTEMPT: <1-based; keep the same value for a handoff'
+      assert_includes contents, 'MODEL: <exact verified model or null>'
+      assert_includes contents, 'OBSERVED_AT: <time the reported state was actually observed, with timezone>'
+      assert_includes contents, 'STATE: <IN_PROGRESS | BLOCKED | REPORTED>'
+      assert_includes contents, 'A separate verifier records'
+      assert_includes contents, 'An adapter or receiving system creates a stable `event_id`'
+      handoff = contents.split('## Optional task-status handoff', 2).last.split("\n## ", 2).first
+      example = handoff[/```text\n(.*?)\n```/m, 1]
+      refute_nil example
+      assert_match(/^task_id:/, example)
+      refute_match(/^TASK_ID:/, example)
     end
   end
 
