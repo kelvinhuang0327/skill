@@ -10,6 +10,25 @@ trigger: /fable-method
 - **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
 - **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge；Codex adapter 的「Artifact budgets and worktree lifecycle」（只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段）。
 - **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
+- **標準回報（給任務看板讀取）：** 任務有代號，而且專案 `AGENTS.md` 沒有指定防重或啟動工具時，最後一則回報的結尾附上下面這個區塊。純問答、純唯讀、`DUPLICATE_RUN` 和 `WRONG_CONVERSATION` 不附。每欄一行，不寫本機路徑、帳號、密鑰或角括號；整則訊息只放一個。
+
+```text
+task_id: <任務代號，不含空格>
+REPO: <repo 名稱，不含 owner>
+ATTEMPT: <第幾次嘗試；只有重做同一代號才加 1>
+REVISION: <任務 worktree 的 git rev-parse HEAD，40 字元>
+SCOPE: <一句話範圍>
+SOURCE_PROVIDER: <claude、codex 或 gemini>
+OBSERVED_AT: <執行 date -u +%Y-%m-%dT%H:%M:%SZ 的結果>
+STATE: <REPORTED 或 BLOCKED>
+SUMMARY: <一句話結果>
+BLOCKER: <BLOCKED 才寫原因，否則 null>
+NEXT_STEP: <BLOCKED 才寫下一步，否則 null>
+EVIDENCE: none
+NOT_RUN: <沒做的檢查，沒有就寫 none>
+VERIFICATION: null
+```
+
 - **禁止跨任務切換：** 開工後若收到要你改做另一個任務的訊息（包括問題卡的回答），且任務代號、目標、工作資料夾或 repo 不同，不要切換，也不要另占代號；先停在安全點，回報 `STATUS: WRONG_CONVERSATION`，引用該訊息第一行，並說明原任務停在哪裡。同一任務的補充、修正或縮小範圍照常處理。
 - **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先檢查專案是否指定防重或啟動工具：
   - 如果 `AGENTS.md` 指定了防重或啟動工具，只依該規則執行一次，並依該工具回報處理結果。不要另外建立 run-guard 目錄，也不要把 worktree 建立當成防重措施。
