@@ -38,7 +38,6 @@ class AttachmentRoutingIncidentScopeRuleTest < Minitest::Test
   ].freeze
 
   def test_attachment_routing_and_incident_scope_rules_appear_once_in_their_sections
-    flunk 'D26D temporary CI red control'
     SKILLS.each do |relative_path|
       skill = PacketFlowBundle.read(ROOT, relative_path)
       first_output = skill.index("## First output and task class\n")
