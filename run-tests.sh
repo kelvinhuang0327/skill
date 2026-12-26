@@ -62,6 +62,11 @@ for test_file in "$REPOSITORY_ROOT"/fable-method/test/test_* "$REPOSITORY_ROOT"/
         printf '=== SKIP %s: macOS-only live-activation integration test; requires /usr/bin/lockf and Darwin filesystem semantics ===\n' "$test_file"
         continue
         ;;
+      "$REPOSITORY_ROOT/fable-method/test/test_auto_worktree_reclaim_v1.py")
+        skipped_files=$((skipped_files + 1))
+        printf '=== SKIP %s: macOS-only runtime ownership integration test; requires launchd scheduler inspection unavailable on Ubuntu ===\n' "$test_file"
+        continue
+        ;;
     esac
   fi
 
