@@ -19,7 +19,9 @@ description: >-
 - **適用條件：** prompt 中沒有任何以 `TASK_ID:` 開頭的行，就是 v2 模式。
 - **跳過：** 存 `packet.md`、`result.json`、`process_signal`、任務收據；確認檔與授權檔的檢查；`AGENTS.md` 的雜湊與追蹤狀態回報；路由區塊的輸出；Judge；Codex adapter 的「Artifact budgets and worktree lifecycle」（只適用於含 `TASK_ID:` 的舊式 Packet，v2 跳過這段）。
 - **保留：** 讀取專案的 `AGENTS.md` 並照做；依複雜度選 `FAST`／`STANDARD`／`ENHANCED`；聚焦驗證；`NOT RUN`、`UNKNOWN` 都不等於 `PASS`；最後簡短回報 `STATUS`、`CHANGED`、`VERIFIED`、`NOT RUN`。
-- **標準回報（給任務看板讀取）：** 任務有代號，而且專案 `AGENTS.md` 沒有指定防重或啟動工具時，最後一則回報的結尾附上下面這個區塊。純問答、純唯讀、`DUPLICATE_RUN` 和 `WRONG_CONVERSATION` 不附。每欄一行，不寫本機路徑、帳號、密鑰或角括號；整則訊息只放一個。
+- **標準回報（給任務看板讀取）：** 任務有代號，而且任務實際修改 repo 的 `AGENTS.md` 沒有指定防重或啟動工具時，最後一則回報的結尾附上下面這個區塊。純問答、純唯讀、`DUPLICATE_RUN` 和 `WRONG_CONVERSATION` 不附。每欄一行，不寫本機路徑、帳號、密鑰或角括號；整則訊息只放一個。
+  此判斷只看任務實際修改 repo 的 `AGENTS.md`，與對話開啟資料夾無關；多 repo 任務以主要交付 repo 判斷並填入 `REPO`，整則訊息只放一個區塊。
+  區塊開頭必須寫出 \`\`\`text，結尾必須寫出 \`\`\`；`OBSERVED_AT` 必須直接使用剛執行 `date -u +%Y-%m-%dT%H:%M:%SZ` 的輸出，不能推算。
 
 ```text
 task_id: <任務代號，不含空格>
@@ -39,13 +41,13 @@ VERIFICATION: null
 ```
 
 - **禁止跨任務切換：** 開工後若收到要你改做另一個任務的訊息（包括問題卡的回答），且任務代號、目標、工作資料夾或 repo 不同，不要切換，也不要另占代號；先停在安全點，回報 `STATUS: WRONG_CONVERSATION`，引用該訊息第一行，並說明原任務停在哪裡。同一任務的補充、修正或縮小範圍照常處理。
-- **開工第一步（防重複執行）：** 讀完 `AGENTS.md` 後、第一次寫入之前，先檢查專案是否指定防重或啟動工具：
-  - 如果 `AGENTS.md` 指定了防重或啟動工具，只依該規則執行一次，並依該工具回報處理結果。不要另外建立 run-guard 目錄，也不要把 worktree 建立當成防重措施。
-  - 如果專案沒有指定防重或啟動工具，才沿用現有的 `mkdir <路徑>` 防重做法，不加 `-p`：prompt 指定 run-guard 路徑時用該路徑；否則，開分支或改既有 PR／分支的任務使用 `run-guard-YYYYMMDD/<任務代號>`，只寫暫存資料的任務使用本任務的輸出資料夾。要開分支的任務在防重目錄建立後另行建立 worktree。
+- **開工第一步（防重複執行）：** 讀完任務實際修改 repo 的 `AGENTS.md` 後、第一次寫入之前，先檢查該 repo 是否指定防重或啟動工具：
+  - 如果任務實際修改 repo 的 `AGENTS.md` 指定了防重或啟動工具，只依該規則執行一次，並依該工具回報處理結果。不要另外建立 run-guard 目錄，也不要把 worktree 建立當成防重措施。
+  - 如果任務實際修改 repo 的 `AGENTS.md` 沒有指定防重或啟動工具，才沿用現有的 `mkdir <路徑>` 防重做法，不加 `-p`：prompt 指定 run-guard 路徑時用該路徑；否則，開分支或改既有 PR／分支的任務使用 `run-guard-YYYYMMDD/<任務代號>`，只寫暫存資料的任務使用本任務的輸出資料夾。要開分支的任務在防重目錄建立後另行建立 worktree。
     - `mkdir` 失敗代表同一任務已經在跑：立刻停止，不寫任何檔，也不換名字重試；回報 `STATUS: DUPLICATE_RUN` 和已經存在的路徑。
     - 純唯讀的任務，或 prompt 明寫要接續某個既有路徑時，跳過這一步。
     - run-guard 資料夾的日期一律寫 `YYYYMMDD`（例如 `run-guard-20261211`）。prompt 給的路徑如果寫成 `2026-12-11` 這種格式，先檢查同一天 `run-guard-<YYYYMMDD>/` 底下有沒有同名代號：兩種寫法的資料夾彼此看不到對方，有就視為重複。
-    - 任務要改既有的 PR 或分支時，只用代號擋不住「代號不同、改同一個 PR」的另一個任務。專案未指定工具時，再於同一個 run-guard 資料夾用 `mkdir pr-<號碼>`，分支用 `branch-<分支名>`（分支名裡的 `/` 換成 `__`）。
+    - 任務要改既有的 PR 或分支時，只用代號擋不住「代號不同、改同一個 PR」的另一個任務。任務實際修改 repo 未指定工具時，再於同一個 run-guard 資料夾用 `mkdir pr-<號碼>`，分支用 `branch-<分支名>`（分支名裡的 `/` 換成 `__`）。
     - 主防重目錄和 PR／分支目錄都成功建立，才算佔住。後一個失敗時，前一個已經建好的目錄不要刪；照上面回報 `DUPLICATE_RUN`，並寫出兩個路徑。
 - **平台已經建好 worktree 時：** 執行環境有時已經把你放進它建立的 worktree，例如 Codex 的 worktree 模式（`~/.codex/worktrees`）。
   - 這時就在那個 worktree 裡做，不要另建一個。
