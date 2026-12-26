@@ -16,6 +16,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Map the canonical repository path for integrity checks
+        run: |
+          sudo mkdir -p /Users/kelvin/VibeCoding-WorkSpace
+          test ! -e /Users/kelvin/VibeCoding-WorkSpace/skill
+          sudo ln -sT "$GITHUB_WORKSPACE" /Users/kelvin/VibeCoding-WorkSpace/skill
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
