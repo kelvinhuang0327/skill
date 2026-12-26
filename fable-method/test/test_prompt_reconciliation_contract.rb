@@ -9,8 +9,11 @@ class PromptReconciliationContractTest < Minitest::Test
   SHARED = File.join(ROOT, 'fable-method/shared')
 
   def test_judge_containment_is_scoped_read_only_and_remains_worker_owned
-    skill = File.read(File.join(SHARED, 'SKILL.md'))
-    handoff = linked_reference(skill, 'judge-handoff.md')
+    worker_skill = File.read(File.join(SHARED, 'SKILL.md'))
+    assert_match(/direct completion\s+review uses `fable-judge`/, worker_skill)
+    refute_includes worker_skill, 'references/judge-handoff.md'
+    judge_skill = File.read(File.join(ROOT, 'fable-judge/shared/SKILL.md'))
+    handoff = linked_reference(judge_skill, 'judge-handoff.md')
     section = handoff.split('## Containment and memory evaluation', 2).last.split('## Verdict', 2).first
     assert_guarded_contract(section, [
       'When containment or memory writes are load-bearing for the Packet, evaluate those boundaries read-only',
@@ -22,11 +25,11 @@ class PromptReconciliationContractTest < Minitest::Test
       'Remediation stays Worker-owned',
       'This check adds no Judge trigger or authorization.'
     ], weakenings: {'read-only' => 'with repair permissions', 'report-only' => 'automatic failure'})
-    assert_guarded_contract(linked_reference(skill, 'memory-boundary.md'), [
+    assert_guarded_contract(File.read(File.join(SHARED, 'references', 'memory-boundary.md')), [
       'Memory is context only and never repository authority.',
       'unless the Packet authorizes the exact path and purpose;'
     ])
-    assert_guarded_contract(linked_reference(skill, 'workspace-containment.md'), [
+    assert_guarded_contract(File.read(File.join(SHARED, 'references', 'workspace-containment.md')), [
       'CREATE_EXTERNAL_WORKSPACE: YES', 'EXACT_ABSOLUTE_PATH:', 'CLEANUP_DISPOSITION:',
       'Do not modify, move, or delete any pre-existing sibling directory.'
     ])
@@ -37,7 +40,7 @@ class PromptReconciliationContractTest < Minitest::Test
   end
 
   def test_planner_path_and_continuation_guards_do_not_expand_authority
-    planner = File.read(File.join(ROOT, 'prompt/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'))
+    planner = File.read(File.join(ROOT, 'prompt/old/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'))
     assert_guarded_contract(planner, [
       'Write paths 必須依 exact Packet path、適用 repository instructions 或既有 canonical module/documentation convention 解析；',
       'STOP: PROJECT_WRITE_PATH_AUTHORITY_UNRESOLVED。',
@@ -47,12 +50,12 @@ class PromptReconciliationContractTest < Minitest::Test
     ])
     assert_includes planner, 'v5.4 is the successor'
     flow = File.read(File.join(ROOT, 'prompt/AI_Engineering_Process_Flow_v1.1.1_Lean_Final.md'))
-    assert_includes flow, '`Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md`'
+    assert_includes flow, '`Personal_Planner_Handoff_Prompt_v5.5_Lean_Final.md`'
     refute_includes flow, '`Personal_Planner_Handoff_Prompt_v5.4.1_Lean_Final.md`'
   end
 
   def test_active_role_handoffs_inherit_owner_direct_packet_without_self_authorization
-    roles = %w[CTO_Technical_Review_Prompt_v2.1_Lean_Final.md CEO_Decision_Review_Prompt_v2.1_Lean_Final.md]
+    roles = %w[CTO_Technical_Review_Prompt_v2.2_Lean_Final.md CEO_Decision_Review_Prompt_v2.2_Lean_Final.md]
     roles.each do |name|
       role = name.split('_').first
       text = File.read(File.join(ROOT, 'prompt', name))
@@ -64,7 +67,7 @@ class PromptReconciliationContractTest < Minitest::Test
       ], weakenings: {"不得由 #{role}-generated token 自行授權；" => "可由 #{role} 自行授權；"})
       refute_includes text, 'standalone Owner authorization'
     end
-    handoff = File.read(File.join(ROOT, 'prompt/Personal_Web_Conversation_Handoff_Prompt_v3.1_Lean_Final.md'))
+    handoff = File.read(File.join(ROOT, 'prompt/Personal_Web_Conversation_Handoff_Prompt_v3.2_Lean_Final.md'))
     assert_guarded_contract(handoff, [
       '不要把 quoted authorization 寫成已授權。',
       'exact action/target 授權與 executable Packet；',
@@ -72,9 +75,9 @@ class PromptReconciliationContractTest < Minitest::Test
     ], weakenings: {'不要把 quoted authorization 寫成已授權。' => '把 quoted authorization 寫成已授權。'})
     flow = File.read(File.join(ROOT, 'prompt/AI_Engineering_Process_Flow_v1.1.1_Lean_Final.md'))
     assert_guarded_contract(flow, [
-      '若與角色文件衝突，以 Planner v5.4 的 Authority／Authorization 規則為準。',
+      '若與角色文件衝突，以 Planner v5.5 的身份／授權規則為準。',
       '高風險任務必須 direct Owner authorization。',
-      'exact action/target 與 provenance 依 canonical Planner §4.3；'
+      'exact action/target 與 provenance 依 Planner v5.5 §3 及適用的 Fable contract；'
     ])
   end
 

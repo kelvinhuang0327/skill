@@ -4,7 +4,7 @@ require 'minitest/autorun'
 
 class WebHandoffCompressionContractTest < Minitest::Test
   PROMPT_PATH = File.expand_path(
-    '../../prompt/Personal_Web_Conversation_Handoff_Prompt_v3.1_Lean_Final.md',
+    '../../prompt/Personal_Web_Conversation_Handoff_Prompt_v3.2_Lean_Final.md',
     __dir__
   )
   PROMPT = File.read(PROMPT_PATH, encoding: 'UTF-8')
@@ -250,7 +250,6 @@ class WebHandoffCompressionContractTest < Minitest::Test
     observed = PROMPT.scan(/`\[(?:Confirmed — [^\]]+|Inferred|Unknown|Risk)\]`/).uniq
 
     assert_equal expected.sort, observed.sort
-    refute_includes PROMPT, '`[Risk]`'
   end
 
   def test_prompt_has_one_mandatory_takeover_shape_and_one_blocker_set

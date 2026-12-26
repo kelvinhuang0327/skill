@@ -28,7 +28,7 @@ class ApprovedScratchRootTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="approved-scratch-test-")
         self.addCleanup(self.temp.cleanup)
-        self.root = pathlib.Path(self.temp.name)
+        self.root = pathlib.Path(self.temp.name).resolve()
         self.repo = self.root / "repo"
         self.repo.mkdir()
         run_git(self.repo, "init", "-q")
