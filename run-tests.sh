@@ -56,7 +56,8 @@ for test_file in "$REPOSITORY_ROOT"/fable-method/test/test_* "$REPOSITORY_ROOT"/
   if [[ "$HOST_OS" != Darwin ]]; then
     case "$test_file" in
       "$REPOSITORY_ROOT/fable-method/test/test_activate_live.sh"|\
-      "$REPOSITORY_ROOT/fable-method/test/test_activate_live_pycache.sh")
+      "$REPOSITORY_ROOT/fable-method/test/test_activate_live_pycache.sh"|\
+      "$REPOSITORY_ROOT/fable-method/test/test_activate_live_runtime_guard_r1.rb")
         skipped_files=$((skipped_files + 1))
         printf '=== SKIP %s: macOS-only live-activation integration test; requires /usr/bin/lockf and Darwin filesystem semantics ===\n' "$test_file"
         continue
