@@ -3098,8 +3098,9 @@ class TaskCheckpointRunTest < Minitest::Test
 
     replacement_path = ExecutionRecord.task_lock_path(@repo, 'replace_anchor')
     ExecutionRecord.with_task_lock(@repo, 'replace_anchor') { assert File.file?(replacement_path) }
-    File.unlink(replacement_path)
-    File.write(replacement_path, 'replacement')
+    replacement_staging_path = "#{replacement_path}.replacement"
+    File.write(replacement_staging_path, 'replacement')
+    File.rename(replacement_staging_path, replacement_path)
     error = assert_raises(StableLockAnchor::Error) do
       ExecutionRecord.with_task_lock(@repo, 'replace_anchor') { flunk 'replacement inode must not be acquired' }
     end
