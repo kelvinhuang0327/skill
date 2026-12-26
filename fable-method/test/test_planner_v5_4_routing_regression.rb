@@ -12,15 +12,19 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
   }.freeze
 
   PLANNER = File.read(
-    File.join(REPOSITORY_ROOT, 'prompt/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
+    File.join(REPOSITORY_ROOT, 'prompt/old/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
     encoding: 'UTF-8'
   )
   CTO = File.read(
-    File.join(REPOSITORY_ROOT, 'prompt/CTO_Technical_Review_Prompt_v2.1_Lean_Final.md'),
+    File.join(REPOSITORY_ROOT, 'prompt/CTO_Technical_Review_Prompt_v2.2_Lean_Final.md'),
     encoding: 'UTF-8'
   )
   FABLE = File.read(
     File.join(REPOSITORY_ROOT, 'fable-method/shared/SKILL.md'),
+    encoding: 'UTF-8'
+  )
+  PACKET_FLOW = File.read(
+    File.join(REPOSITORY_ROOT, 'fable-method/shared/references/packet-flow.md'),
     encoding: 'UTF-8'
   )
 
@@ -45,7 +49,7 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       '- routine bug fix；',
       '- FAST：單一低風險 local target、直接 acceptance、無新行為、無 Judge trigger。'
     )
-    assert_fable(
+    assert_packet_flow(
       '- `FAST`: one known low-risk local target, one direct acceptance check, no new',
       'behavior, and no Judge trigger.',
       'After a passing FAST gate, proceed directly from named inputs → implement → required',
@@ -62,8 +66,8 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       'Scope 外的 unrelated dirty path、compatible descendant 或',
       'harmless environment difference 記錄後繼續；managed overlapping dirty ownership'
     )
-    gates = linked_reference(FABLE, 'operational-gates.md')
-    assert_guarded_contract(FABLE, [
+    gates = linked_reference(PACKET_FLOW, 'operational-gates.md')
+    assert_guarded_contract(PACKET_FLOW, [
       'Stop on unexplained changes;',
       'do not use cwd as authority, overwrite owner work, or reset, restore, stash, or clean unrelated state.',
       'Unrelated out-of-scope dirt or harmless environment differences are report-only.'
@@ -85,8 +89,8 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
     # and 4: overlapping active work is still never taken over.
     assert_guarded_contract(FABLE, [
       "Never overwrite, reset, stash, clean, or discard someone else's uncommitted or active work.",
-      'Stop only on material conflicts involving explicit authorization, required inputs, or risk of overwriting active work.'
-    ], weakenings: {'risk of overwriting active work.' => 'a failing test.'})
+      'Stop only on material conflicts involving explicit authorization, write boundaries, required inputs, or overwrite protection (HARD_STOP); record noncritical observations that do not affect correctness or required acceptance as RECORD_ONLY and continue.'
+    ], weakenings: {'overwrite protection (HARD_STOP)' => 'a failing test'})
   end
 
   # Expected: an unrelated repository-wide failure is not automatically the
@@ -102,8 +106,8 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       '- Focused and affected regressions by default.',
       '- Add full suite, Judge, browser, DB invariance, evidence or lifecycle cleanup only when applicable.'
     )
-    handoff = linked_reference(FABLE, 'judge-handoff.md')
-    reporting = linked_reference(FABLE, 'reporting.md')
+    handoff = linked_reference(PACKET_FLOW, 'judge-handoff.md')
+    reporting = linked_reference(PACKET_FLOW, 'reporting.md')
     assert_guarded_contract(handoff, [
       'Include commands, exit statuses, and raw summaries',
       'all unknowns and failed attempts;',
@@ -114,7 +118,7 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       'Every `VERIFIED` claim must trace to an observed command or runtime result.',
       'NOT RUN / BLOCKED: <checks not run and why>'
     ])
-    assert_guarded_contract(FABLE, ['Run the named acceptance and only directly relevant surrounding checks.'])
+    assert_guarded_contract(PACKET_FLOW, ['Run the named acceptance and only directly relevant surrounding checks.'])
   end
 
   # Expected: explicit direct Owner authorization plus the higher-risk CTO/Judge
@@ -175,7 +179,7 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       '若 evidence、Owner instruction 或 capability 真的改變 route，報告 old route、',
       '不要因為工作很大、很慢或檔案很多而靜默升級。'
     )
-    assert_fable('Never fan out automatically.')
+    assert_packet_flow('Never fan out automatically.')
   end
 
   # Expected: high-risk publication requires explicit direct Owner authorization, and a
@@ -188,7 +192,7 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       '不能取代它，同一 Worker conversation 中仍適用的 prior authorization 可依 §4.3',
       '重用。'
     )
-    gates = linked_reference(FABLE, 'operational-gates.md')
+    gates = linked_reference(PACKET_FLOW, 'operational-gates.md')
     assert_guarded_contract(FABLE, [
       'an outward-facing, irreversible, destructive, production, deployment, or other high-risk action requires direct Owner authorization for the exact action and target.'
     ], weakenings: {'requires direct Owner authorization' => 'requires assistant approval'})
@@ -209,8 +213,8 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
       '下一輪單一任務的 Goal、Repo/Base、Worktree、Allowed Writes、Required'
     )
     assert_cto(
-      '- 一次只產生一個下一輪主要任務。',
-      '且只包含一個主要任務。'
+      '- 每張 Worker 任務卡只有一個主要目標；下一輪有兩項以上已就緒、互不依賴的候選時，各自一張完整 Packet，不要只給一張。',
+      '每份只含一個主要任務。'
     )
     assert_equal FIXTURE_COUNT, self.class.instance_methods(false).grep(/\Atest_case_/).length
   end
@@ -222,11 +226,15 @@ class PlannerV54RoutingRegressionTest < Minitest::Test
   end
 
   def assert_cto(*snippets)
-    assert_contract(CTO, 'CTO v2.1', snippets)
+    assert_contract(CTO, 'CTO v2.2', snippets)
   end
 
   def assert_fable(*snippets)
     assert_contract(FABLE, 'Fable shared contract', snippets)
+  end
+
+  def assert_packet_flow(*snippets)
+    assert_contract(PACKET_FLOW, 'Fable Packet flow', snippets)
   end
 
   def assert_contract(source, label, snippets)
@@ -239,7 +247,7 @@ end
 class PlannerCanonicalAuthorityAndEvidenceReuseTest < Minitest::Test
   REPOSITORY_ROOT = File.expand_path('../..', __dir__)
   PLANNER = File.read(
-    File.join(REPOSITORY_ROOT, 'prompt/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
+    File.join(REPOSITORY_ROOT, 'prompt/old/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
     encoding: 'UTF-8'
   )
 
@@ -797,7 +805,7 @@ end
 # Ruby decision model. Whitespace normalization permits harmless line wrapping.
 class PlannerReportingVocabularyTest < Minitest::Test
   PLANNER = File.read(
-    File.expand_path('../../prompt/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md', __dir__),
+    File.expand_path('../../prompt/old/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md', __dir__),
     encoding: 'UTF-8'
   )
 
@@ -877,7 +885,7 @@ class PlannerRuntimeWriteSurfacePreflightTest < Minitest::Test
   include ContractFixtures
   REPOSITORY_ROOT = File.expand_path('../..', __dir__)
   PLANNER = File.read(
-    File.join(REPOSITORY_ROOT, 'prompt/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
+    File.join(REPOSITORY_ROOT, 'prompt/old/Personal_Planner_Handoff_Prompt_v5.4_Lean_Final.md'),
     encoding: 'UTF-8'
   )
 

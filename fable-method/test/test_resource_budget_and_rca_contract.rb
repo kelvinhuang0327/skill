@@ -41,67 +41,55 @@ class ResourceBudgetAndRcaContractTest < Minitest::Test
   JUDGE_ESCALATION = /\b(?:judge|escalat\w*|trigger\w*)\b/i
   TRIGGER_NEGATION = /\b(?:not|no|never|neither|nor|without|merely)\b/i
 
-  def resource_value(key)
-    match = /^#{Regexp.escape(key)}:\n([^\n]+)$/.match(OPERATIONAL_GATES)
-    refute_nil match, "missing resource field #{key}"
-    match[1]
-  end
-
-  def cpu_request_permitted?(workers:, cpu_heavy:, owner_authorized: false)
-    return true unless cpu_heavy
-
-    workers <= Integer(resource_value('CPU_BOUND_MAX_WORKERS_WITHOUT_OWNER_AUTHORIZATION')) || owner_authorized
+  def assert_nonblocking_resource_guidance
+    assert_guarded_contract(OPERATIONAL_GATES, [
+      'Resource guidance is non-blocking.',
+      'When the Packet does not specify a worker count, default to 2 CPU-heavy workers.',
+      'Use the worker count specified by the Packet when it provides one.',
+      'Record the actual worker count in the task receipt.'
+    ], weakenings: {
+      'Resource guidance is non-blocking.' => 'Resource guidance is blocking.',
+      'default to 2 CPU-heavy workers.' => 'default to 8 CPU-heavy workers.'
+    })
   end
 
   def test_cpu_heavy_default_is_two
-    assert_equal 'SHARED_WORKSTATION', resource_value('RESOURCE_POLICY')
-    assert_equal 2, Integer(resource_value('CPU_BOUND_DEFAULT_WORKERS'))
     gates = linked_reference(SKILL, 'operational-gates.md')
     assert_equal OPERATIONAL_GATES, gates
-    assert_guarded_contract(gates, [
-      'This budget applies only to CPU-heavy work; do not artificially limit ordinary low-CPU commands.',
-      'It must not raise concurrency above 2 without direct Owner authorization;',
-      'Never use unrestricted CPU-heavy worker selection'
-    ], weakenings: {'must not raise concurrency above 2' => 'may raise concurrency above 2'})
-    assert_equal 'FORBIDDEN', resource_value('AUTO_CPU_SCALING')
-    assert_equal 'FORBIDDEN', resource_value('ALL_CORE_EXECUTION')
-    assert cpu_request_permitted?(workers: 1, cpu_heavy: true)
-    refute cpu_request_permitted?(workers: 3, cpu_heavy: true)
+    assert_nonblocking_resource_guidance
   end
 
-  def test_cpu_heavy_max_without_owner_authorization_is_two
-    assert_equal 2, Integer(resource_value('CPU_BOUND_MAX_WORKERS_WITHOUT_OWNER_AUTHORIZATION'))
-    assert_equal 'FORBIDDEN', resource_value('WORKSTATION_SATURATION')
+  def test_no_authorization_gate_or_hard_worker_maximum_remains
+    assert_nonblocking_resource_guidance
+    refute_includes OPERATIONAL_GATES, 'CPU_BOUND_MAX_WORKERS_WITHOUT_OWNER_AUTHORIZATION:'
+    refute_includes OPERATIONAL_GATES, '10-worker request is rejected without that authorization'
   end
 
-  def test_ten_worker_request_is_rejected_without_owner_authorization
-    refute cpu_request_permitted?(workers: 10, cpu_heavy: true)
-    assert cpu_request_permitted?(workers: 10, cpu_heavy: true, owner_authorized: true)
-    assert_match(/10-worker request is rejected without that authorization/, OPERATIONAL_GATES)
+  def test_worker_count_does_not_create_an_authorization_gate
+    assert_match(/Never stop, wait, or request authorization because\s+of the worker count, machine load, or another task's computation\./,
+                 OPERATIONAL_GATES)
   end
 
-  def test_worker_may_reduce_two_to_one_without_authorization
-    assert cpu_request_permitted?(workers: 1, cpu_heavy: true)
-    assert_match(/reduce CPU-heavy concurrency from 2 to 1 without authorization/, OPERATIONAL_GATES)
+  def test_packet_worker_count_is_used_when_present
+    assert_match(/Use the worker count specified by the\s+Packet when it provides one\./,
+                 OPERATIONAL_GATES)
   end
 
-  def test_auto_and_all_core_worker_selection_are_rejected
-    assert_equal 'FORBIDDEN', resource_value('AUTO_CPU_SCALING')
-    assert_equal 'FORBIDDEN', resource_value('ALL_CORE_EXECUTION')
-    ['--workers auto', '--workers > 2', '-j auto', 'pytest -n auto',
-     'os.cpu_count()', 'multiprocessing.cpu_count()', 'nproc'].each do |selection|
-      assert_includes OPERATIONAL_GATES, selection
-    end
+  def test_resource_guidance_does_not_add_worker_selection_prohibitions
+    assert_nonblocking_resource_guidance
+    refute_includes OPERATIONAL_GATES, 'AUTO_CPU_SCALING:'
+    refute_includes OPERATIONAL_GATES, 'ALL_CORE_EXECUTION:'
   end
 
   def test_ordinary_low_cpu_command_is_not_artificially_blocked
-    assert cpu_request_permitted?(workers: 10, cpu_heavy: false)
-    assert_match(/applies only to CPU-heavy work; do not artificially limit ordinary\nlow-CPU commands/, OPERATIONAL_GATES)
+    assert_includes OPERATIONAL_GATES, 'Resource guidance is non-blocking.'
+    assert_match(/Never stop, wait, or request authorization because\s+of the worker count, machine load, or another task's computation\./,
+                 OPERATIONAL_GATES)
   end
 
   def test_hidden_thread_oversubscription_guidance_exists
-    assert_match(/hidden BLAS\/OpenMP thread\noversubscription/, OPERATIONAL_GATES)
-    assert_match(/technically applicable and semantics-preserving/, OPERATIONAL_GATES)
+    assert_match(/hidden\s+BLAS\/OpenMP thread oversubscription/, OPERATIONAL_GATES)
+    assert_match(/technically applicable and without changing results/, OPERATIONAL_GATES)
     %w[OMP_NUM_THREADS MKL_NUM_THREADS OPENBLAS_NUM_THREADS NUMEXPR_NUM_THREADS].each do |variable|
       assert_includes OPERATIONAL_GATES, "#{variable}=1"
     end

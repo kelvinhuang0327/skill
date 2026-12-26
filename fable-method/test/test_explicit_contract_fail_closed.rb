@@ -1030,13 +1030,13 @@ class ExplicitContractFailClosedTest < Minitest::Test
       'No push, merge, deletion, external message, or database or cloud write without explicit Owner authorization in the Packet',
       "Never overwrite, reset, stash, clean, or discard someone else's uncommitted or active work.",
       '`NOT RUN` is never `PASS`, and neither is `UNKNOWN`.',
-      'Stop only on material conflicts involving explicit authorization, required inputs, or risk of overwriting active work.'
+      'Stop only on material conflicts involving explicit authorization, write boundaries, required inputs, or overwrite protection (HARD_STOP); record noncritical observations that do not affect correctness or required acceptance as RECORD_ONLY and continue.'
     ]
     assert_canonical_contract_controls('SKILL.md', 'Hard boundaries', clauses, {
       'without explicit Owner authorization in the Packet' => 'whenever the Packet does not forbid it',
       "someone else's uncommitted or active work" => 'stale work',
       'is never `PASS`' => 'may count as `PASS`',
-      'explicit authorization, required inputs, or risk of overwriting active work' => 'anything unexpected'
+      'explicit authorization, write boundaries, required inputs, or overwrite protection (HARD_STOP)' => 'anything unexpected'
     })
   end
 
