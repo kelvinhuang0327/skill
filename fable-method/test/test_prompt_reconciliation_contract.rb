@@ -50,8 +50,25 @@ class PromptReconciliationContractTest < Minitest::Test
     ])
     assert_includes planner, 'v5.4 is the successor'
     flow = File.read(File.join(ROOT, 'prompt/AI_Engineering_Process_Flow_v1.1.1_Lean_Final.md'))
-    assert_includes flow, '`Personal_Planner_Handoff_Prompt_v5.5_Lean_Final.md`'
-    refute_includes flow, '`Personal_Planner_Handoff_Prompt_v5.4.1_Lean_Final.md`'
+    refute_includes flow, 'Personal_Planner_Handoff_Prompt_v5.4.1_Lean_Final.md'
+  end
+
+  def test_daily_default_links_resolve_to_active_prompts
+    flow = File.read(File.join(ROOT, 'prompt/AI_Engineering_Process_Flow_v1.1.1_Lean_Final.md'))
+    defaults = flow.split("日常 default：", 2).last.split("\n\n這是本地", 2).first
+    expected_paths = %w[
+      Personal_Web_Conversation_Handoff_Prompt_v3.2_Lean_Final.md
+      Personal_Planner_Handoff_Prompt_v5.5.1_Lean_Final.md
+      CTO_Technical_Review_Prompt_v2.2_Lean_Final.md
+      CEO_Decision_Review_Prompt_v2.2_Lean_Final.md
+    ]
+    actual_paths = defaults.scan(/\[[^\]]+\]\(([^)]+)\)/).flatten
+
+    assert_equal expected_paths, actual_paths
+    actual_paths.each do |relative_path|
+      assert File.file?(File.join(ROOT, 'prompt', relative_path)), "daily default prompt is missing: #{relative_path}"
+      refute_match %r{(?:\A|/)old/}, relative_path
+    end
   end
 
   def test_active_role_handoffs_inherit_owner_direct_packet_without_self_authorization
@@ -75,9 +92,9 @@ class PromptReconciliationContractTest < Minitest::Test
     ], weakenings: {'不要把 quoted authorization 寫成已授權。' => '把 quoted authorization 寫成已授權。'})
     flow = File.read(File.join(ROOT, 'prompt/AI_Engineering_Process_Flow_v1.1.1_Lean_Final.md'))
     assert_guarded_contract(flow, [
-      '若與角色文件衝突，以 Planner v5.5 的身份／授權規則為準。',
+      '若與角色文件衝突，以 Planner v5.5.1 的身份／授權規則為準。',
       '高風險任務必須 direct Owner authorization。',
-      'exact action/target 與 provenance 依 Planner v5.5 §3 及適用的 Fable contract；'
+      'exact action/target 與 provenance 依 Planner v5.5.1 §3 及適用的 Fable contract；'
     ])
   end
 
