@@ -74,7 +74,7 @@ runner_contract_expect_exit() {
   fi
   [[ "$status" -eq "$expected_status" ]] || runner_contract_fail \
     "runner exit status was $status, expected $expected_status: $expected_output"
-  rg -F "$expected_output" "$log" >/dev/null || runner_contract_fail \
+  grep -F "$expected_output" "$log" >/dev/null || runner_contract_fail \
     "runner failure omitted test label: $expected_output"
 }
 
