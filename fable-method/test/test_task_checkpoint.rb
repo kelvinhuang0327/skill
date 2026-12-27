@@ -237,6 +237,10 @@ class TaskCheckpointTest < Minitest::Test
     FileUtils.mkdir_p(fake_bin)
     FileUtils.cp_r(source_fable_root, copied_repository)
 
+    git_env = { 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => '/dev/null' }
+    _, git_stderr, git_status = Open3.capture3(git_env, 'git', '-C', @tmpdir, 'init', '--quiet')
+    assert git_status.success?, "synthetic common repository init failed: #{git_stderr}"
+
     fake_git = File.join(fake_bin, 'git')
     File.write(fake_git, <<~'SH')
       #!/bin/sh
@@ -255,6 +259,11 @@ class TaskCheckpointTest < Minitest::Test
     FileUtils.chmod(0o755, fake_git)
 
     script = File.join(copied_repository, 'fable-method', 'scripts', 'sync-platforms.sh')
+    script_contents = File.read(script)
+    canonical_line = "readonly EXPECTED_REPOSITORY_ROOT='/Users/kelvin/VibeCoding-WorkSpace/skill'"
+    fixture_line = "readonly EXPECTED_REPOSITORY_ROOT='#{@tmpdir}'"
+    assert_includes script_contents, canonical_line
+    File.write(script, script_contents.sub(canonical_line, fixture_line))
     stdout, stderr, status = Open3.capture3(
       { 'PATH' => "#{fake_bin}:#{ENV.fetch('PATH', '')}" },
       '/bin/bash', script, '--check'
