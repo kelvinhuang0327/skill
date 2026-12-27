@@ -21,9 +21,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 # Add scripts directory to path to import helper directly
 HELPER_DIR = Path(__file__).resolve().parent.parent / "scripts"
@@ -560,6 +563,56 @@ def test_ac08_race_and_duplicate_safety() -> None:
         res1 = helper.close_temporary_worktree(str(repo), str(wt), "main", str(manifest), "TASK_RACE")
         assert res1["status"] == "AUTO_CLOSED"
         assert not wt.exists()
+
+
+def test_ac08_concurrent_duplicate_close_has_one_winner() -> None:
+    """Two callers that reach the authorization claim together cannot both close."""
+    with canonical_temp_dir() as td:
+        root = Path(td).resolve(strict=True)
+        repo, manifest, _ = create_fixture_repo(root)
+
+        wt = root / "wt-concurrent-race"
+        helper.create_research_worktree(
+            str(repo), str(wt), "main", "feature/concurrent-race",
+            "TASK_CONCURRENT_RACE", "temporary-task",
+            close_policy="AUTO_CLOSE_AFTER_MERGE",
+        )
+        (wt / "file.txt").write_text("content\n", encoding="utf-8")
+        run_git(wt, "add", "file.txt")
+        run_git(wt, "commit", "-m", "committed")
+        run_git(repo, "merge", "--no-edit", "feature/concurrent-race")
+
+        barrier = threading.Barrier(2)
+        call_counts = threading.local()
+
+        def wait_at_final_open_file_gate(_worktree: Path) -> None:
+            count = getattr(call_counts, "count", 0) + 1
+            call_counts.count = count
+            if count == 2:
+                barrier.wait(timeout=15)
+
+        def close_once() -> tuple[str, str]:
+            try:
+                result = helper.close_temporary_worktree(
+                    str(repo), str(wt), "main", str(manifest), "TASK_CONCURRENT_RACE"
+                )
+                return result["status"], ""
+            except ControlError as exc:
+                return "BLOCKED", str(exc)
+
+        with (
+            patch.object(helper, "_assert_scheduler_unbound", lambda _worktree: None),
+            patch.object(helper, "_check_no_open_files", wait_at_final_open_file_gate),
+            patch.object(helper.time, "sleep", lambda _seconds: None),
+            ThreadPoolExecutor(max_workers=2) as executor,
+        ):
+            futures = [executor.submit(close_once) for _ in range(2)]
+            results = [future.result(timeout=30) for future in futures]
+
+        assert sum(status == "AUTO_CLOSED" for status, _reason in results) == 1, results
+        assert sum(status == "BLOCKED" for status, _reason in results) == 1, results
+        assert not wt.exists(), "exactly one successful close must remove the worktree"
+        assert wt not in helper._parse_worktree_list(repo), "the worktree must be absent from Git's registry"
 
         # Duplicate close attempt fails closed safely
         try:
