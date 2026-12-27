@@ -234,13 +234,17 @@ class SkillAuthoringIntegrityTest < Minitest::Test
   end
 
   def test_read_only_and_deterministic
-    paths = Dir.glob(ROOT.join('{fable-method,fable-judge}/**/*').to_s).select { |p| File.file?(p) }
-    before = paths.to_h { |p| [p, [File.binread(p), File.mtime(p)]] }
-    first = Open3.capture3('ruby', SCRIPT, '--check')
-    second = Open3.capture3('ruby', SCRIPT, '--check')
-    assert first[2].success?
-    assert_equal first[0..1], second[0..1]
-    assert_equal before, paths.to_h { |p| [p, [File.binread(p), File.mtime(p)]] }
+    with_portable_repository_fixture do |repository_root|
+      script = repository_root.join('fable-method/scripts/skill_authoring_integrity.rb').to_s
+      paths = Dir.glob(repository_root.join('{fable-method,fable-judge}/**/*').to_s)
+                 .select { |path| File.file?(path) }
+      before = paths.to_h { |path| [path, [File.binread(path), File.mtime(path)]] }
+      first = Open3.capture3('ruby', script, '--check')
+      second = Open3.capture3('ruby', script, '--check')
+      assert first[2].success?, first[1] + first[0]
+      assert_equal first[0..1], second[0..1]
+      assert_equal before, paths.to_h { |path| [path, [File.binread(path), File.mtime(path)]] }
+    end
   end
 
   def git_fixture
