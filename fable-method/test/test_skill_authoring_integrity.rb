@@ -27,13 +27,38 @@ class SkillAuthoringIntegrityTest < Minitest::Test
   end
 
   def test_current_full_check_and_cli
-    outcome = Integrity.check(repository_root: ROOT)
-    assert outcome.report.ok?, outcome.report.failures.join("\n")
-    assert outcome.sync_result.ok
-    stdout, stderr, status = Open3.capture3('ruby', SCRIPT, '--check')
-    assert status.success?, stderr + stdout
-    assert_includes stdout, 'SKILL_AUTHORING_INTEGRITY: PASS'
-    assert_includes stdout, 'skill=fable-judge'
+    with_portable_repository_fixture do |repository_root|
+      outcome = Integrity.check(repository_root: repository_root)
+      assert outcome.report.ok?, outcome.report.failures.join("\n")
+      refute_nil outcome.sync_result, outcome.report.failures.join("\n")
+      assert outcome.sync_result.ok, outcome.sync_result.stderr
+      script = repository_root.join('fable-method/scripts/skill_authoring_integrity.rb').to_s
+      stdout, stderr, status = Open3.capture3('ruby', script, '--check')
+      assert status.success?, stderr + stdout
+      assert_includes stdout, 'SKILL_AUTHORING_INTEGRITY: PASS'
+      assert_includes stdout, 'skill=fable-judge'
+    end
+  end
+
+  def test_current_full_check_rejects_an_unrelated_canonical_repository
+    with_portable_repository_fixture do |repository_root|
+      _, git_stderr, git_status = Open3.capture3(
+        { 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => '/dev/null' },
+        'git', 'init', '--quiet', repository_root.parent.to_s
+      )
+      assert git_status.success?, "unrelated fixture repository init failed: #{git_stderr}"
+
+      sync_script = repository_root.join(Integrity::SYNC_SCRIPT_RELATIVE)
+      contents = File.read(sync_script)
+      current_identity = "readonly EXPECTED_REPOSITORY_ROOT='#{repository_root}'"
+      wrong_identity = "readonly EXPECTED_REPOSITORY_ROOT='#{repository_root.parent}'"
+      assert_includes contents, current_identity
+      File.write(sync_script, contents.sub(current_identity, wrong_identity))
+
+      sync_result = Integrity::SyncPlatformsCheck.run(repository_root: repository_root)
+      refute sync_result.ok
+      assert_includes sync_result.stderr, 'Git common directory does not match canonical repository'
+    end
   end
 
   def test_named_read_only_entry_scope_is_materialized_for_all_platforms
@@ -209,19 +234,43 @@ class SkillAuthoringIntegrityTest < Minitest::Test
   end
 
   def test_read_only_and_deterministic
-    paths = Dir.glob(ROOT.join('{fable-method,fable-judge}/**/*').to_s).select { |p| File.file?(p) }
-    before = paths.to_h { |p| [p, [File.binread(p), File.mtime(p)]] }
-    first = Open3.capture3('ruby', SCRIPT, '--check')
-    second = Open3.capture3('ruby', SCRIPT, '--check')
-    assert first[2].success?
-    assert_equal first[0..1], second[0..1]
-    assert_equal before, paths.to_h { |p| [p, [File.binread(p), File.mtime(p)]] }
+    with_portable_repository_fixture do |repository_root|
+      script = repository_root.join('fable-method/scripts/skill_authoring_integrity.rb').to_s
+      paths = Dir.glob(repository_root.join('{fable-method,fable-judge}/**/*').to_s)
+                 .select { |path| File.file?(path) }
+      before = paths.to_h { |path| [path, [File.binread(path), File.mtime(path)]] }
+      first = Open3.capture3('ruby', script, '--check')
+      second = Open3.capture3('ruby', script, '--check')
+      assert first[2].success?, first[1] + first[0]
+      assert_equal first[0..1], second[0..1]
+      assert_equal before, paths.to_h { |path| [path, [File.binread(path), File.mtime(path)]] }
+    end
   end
 
   def git_fixture
     base = ENV.fetch('TMPDIR', Dir.tmpdir)
     FileUtils.mkdir_p(base)
     Dir.mktmpdir('fable-git-scope-', base) { |dir| yield Pathname.new(dir) }
+  end
+
+  def with_portable_repository_fixture
+    fixture_parent = File.realpath(ENV.fetch('TMPDIR', Dir.tmpdir))
+    Dir.mktmpdir('fable-integrity-repository-', fixture_parent) do |directory|
+      repository_root = Pathname.new(directory).join('repository')
+      _, stderr, status = Open3.capture3(
+        { 'GIT_CONFIG_NOSYSTEM' => '1', 'GIT_CONFIG_GLOBAL' => '/dev/null' },
+        'git', 'clone', '--quiet', '--local', ROOT.to_s, repository_root.to_s
+      )
+      assert status.success?, "local fixture clone failed: #{stderr}"
+
+      sync_script = repository_root.join(Integrity::SYNC_SCRIPT_RELATIVE)
+      contents = File.read(sync_script)
+      old_identity = "readonly EXPECTED_REPOSITORY_ROOT='/Users/kelvin/VibeCoding-WorkSpace/skill'"
+      new_identity = "readonly EXPECTED_REPOSITORY_ROOT='#{repository_root}'"
+      assert_includes contents, old_identity
+      File.write(sync_script, contents.sub(old_identity, new_identity))
+      yield repository_root
+    end
   end
 
   def initialize_git_repo(path)
