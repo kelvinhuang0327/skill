@@ -74,106 +74,98 @@ def canonical_temp_dir() -> tempfile.TemporaryDirectory[str]:
 
 def test_scoped_create_uses_target_identity_and_preserves_conflicts() -> None:
     """Creation uses only the designated path/ref and returns before/after evidence."""
-    expected_output_root = Path(
-        "/Users/kelvin/VibeCoding-WorkSpace/.task-data/"
-        "MSA_C_FABLE_WORKTREE_HELPER_SCOPE_R1"
-    )
-    output_root = Path(os.environ.get("FABLE_TEST_OUTPUT_ROOT", str(expected_output_root)))
-    if output_root.resolve(strict=False) != expected_output_root:
-        raise AssertionError(f"fixture root must be {expected_output_root}")
-    output_root.mkdir(parents=True, exist_ok=True)
-    fixture_root = output_root / f"scoped-create-{uuid.uuid4().hex}"
-    fixture_root.mkdir()
-    repo, _manifest, _artifact_sha = create_fixture_repo(fixture_root)
+    with canonical_temp_dir() as td:
+        fixture_root = Path(td).resolve(strict=True)
+        repo, _manifest, _artifact_sha = create_fixture_repo(fixture_root)
 
-    original_git = helper.git
-    observed_commands: list[tuple[str, ...]] = []
+        original_git = helper.git
+        observed_commands: list[tuple[str, ...]] = []
 
-    def reject_global_worktree_inventory(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
-        command = tuple(args)
-        if command == ("worktree", "list", "--porcelain"):
-            raise AssertionError("restricted creation attempted global worktree enumeration")
-        observed_commands.append(command)
-        return original_git(cwd, *args, check=check)
+        def reject_global_worktree_inventory(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+            command = tuple(args)
+            if command == ("worktree", "list", "--porcelain"):
+                raise AssertionError("restricted creation attempted global worktree enumeration")
+            observed_commands.append(command)
+            return original_git(cwd, *args, check=check)
 
-    helper.git = reject_global_worktree_inventory
-    try:
-        target = fixture_root / "legal-worktree"
-        created = helper.create_research_worktree(
-            str(repo), str(target), "main", "feature/scoped-create",
-            "TASK_SCOPED_CREATE", "temporary-task", auto_close_authorized=True,
-        )
-        before = created["before"]
-        receipt = created["creation_receipt"]
-        identity = receipt["target_identity"]
-        assert created["status"] == "CREATED"
-        assert before["target_path"] == str(target)
-        assert before["target_exists"] is False
-        assert before["branch_ref"] == "refs/heads/feature/scoped-create"
-        assert before["branch_ref_exists"] is False
-        assert before["worktree_access_scope"] == "TARGET_ONLY"
-        assert before["other_worktrees"] == "NOT_INSPECTED"
-        assert receipt["result"] == "CREATED"
-        assert receipt["retention_status"] == "PRESENT_CLEAN"
-        assert receipt["worktree_access_scope"] == "TARGET_ONLY"
-        assert receipt["other_worktrees"] == "NOT_INSPECTED"
-        assert identity["path"] == str(target)
-        assert identity["git_worktree_root"] == str(target)
-        assert identity["branch"] == "feature/scoped-create"
-        assert identity["head"] == before["base_commit"]
-        assert identity["clean"] is True
-        assert target.is_dir()
-        lifecycle_marker = helper._lifecycle_marker_path(repo, target, create=False)
-        lifecycle_record = json.loads(lifecycle_marker.read_text(encoding="utf-8"))
-        assert lifecycle_record["before_create"] == before
-        assert lifecycle_record["after_create"] == receipt
-        assert lifecycle_record["worktree_access_scope"] == "TARGET_ONLY"
-        assert lifecycle_record["other_worktrees"] == "NOT_INSPECTED"
-
-        main_head_before = run_git(repo, "rev-parse", "refs/heads/main")
-        base_file_before = (repo / "base.txt").read_bytes()
-        branch_conflict_target = fixture_root / "branch-conflict-target"
+        helper.git = reject_global_worktree_inventory
         try:
-            helper.create_research_worktree(
-                str(repo), str(branch_conflict_target), "main", "main",
-                "TASK_BRANCH_CONFLICT", "persistent-research",
+            target = fixture_root / "legal-worktree"
+            created = helper.create_research_worktree(
+                str(repo), str(target), "main", "feature/scoped-create",
+                "TASK_SCOPED_CREATE", "temporary-task", auto_close_authorized=True,
             )
-        except ControlError as exc:
-            assert "branch ref already exists" in str(exc)
-        else:
-            raise AssertionError("existing branch ref was not rejected")
-        assert not branch_conflict_target.exists()
-        assert run_git(repo, "rev-parse", "refs/heads/main") == main_head_before
-        assert (repo / "base.txt").read_bytes() == base_file_before
+            before = created["before"]
+            receipt = created["creation_receipt"]
+            identity = receipt["target_identity"]
+            assert created["status"] == "CREATED"
+            assert before["target_path"] == str(target)
+            assert before["target_exists"] is False
+            assert before["branch_ref"] == "refs/heads/feature/scoped-create"
+            assert before["branch_ref_exists"] is False
+            assert before["worktree_access_scope"] == "TARGET_ONLY"
+            assert before["other_worktrees"] == "NOT_INSPECTED"
+            assert receipt["result"] == "CREATED"
+            assert receipt["retention_status"] == "PRESENT_CLEAN"
+            assert receipt["worktree_access_scope"] == "TARGET_ONLY"
+            assert receipt["other_worktrees"] == "NOT_INSPECTED"
+            assert identity["path"] == str(target)
+            assert identity["git_worktree_root"] == str(target)
+            assert identity["branch"] == "feature/scoped-create"
+            assert identity["head"] == before["base_commit"]
+            assert identity["clean"] is True
+            assert target.is_dir()
+            lifecycle_marker = helper._lifecycle_marker_path(repo, target, create=False)
+            lifecycle_record = json.loads(lifecycle_marker.read_text(encoding="utf-8"))
+            assert lifecycle_record["before_create"] == before
+            assert lifecycle_record["after_create"] == receipt
+            assert lifecycle_record["worktree_access_scope"] == "TARGET_ONLY"
+            assert lifecycle_record["other_worktrees"] == "NOT_INSPECTED"
 
-        path_conflict_target = fixture_root / "path-conflict-target"
-        path_conflict_target.mkdir()
-        sentinel = path_conflict_target / "owner-data.txt"
-        sentinel.write_bytes(b"preserve this existing source\n")
-        sentinel_before = sentinel.read_bytes()
-        try:
-            helper.create_research_worktree(
-                str(repo), str(path_conflict_target), "main", "feature/path-conflict",
-                "TASK_PATH_CONFLICT", "persistent-research",
-            )
-        except ControlError as exc:
-            assert "path already exists" in str(exc)
-        else:
-            raise AssertionError("existing target path was not rejected")
-        assert sentinel.read_bytes() == sentinel_before
+            main_head_before = run_git(repo, "rev-parse", "refs/heads/main")
+            base_file_before = (repo / "base.txt").read_bytes()
+            branch_conflict_target = fixture_root / "branch-conflict-target"
+            try:
+                helper.create_research_worktree(
+                    str(repo), str(branch_conflict_target), "main", "main",
+                    "TASK_BRANCH_CONFLICT", "persistent-research",
+                )
+            except ControlError as exc:
+                assert "branch ref already exists" in str(exc)
+            else:
+                raise AssertionError("existing branch ref was not rejected")
+            assert not branch_conflict_target.exists()
+            assert run_git(repo, "rev-parse", "refs/heads/main") == main_head_before
+            assert (repo / "base.txt").read_bytes() == base_file_before
 
-        assert ("worktree", "list", "--porcelain") not in observed_commands
-        print(json.dumps({
-            "fixture_root": str(fixture_root),
-            "created_target": identity,
-            "before": before,
-            "creation_receipt": receipt,
-            "branch_conflict": "PRESERVED",
-            "path_conflict": "PRESERVED",
-            "global_worktree_list_calls": 0,
-        }, sort_keys=True))
-    finally:
-        helper.git = original_git
+            path_conflict_target = fixture_root / "path-conflict-target"
+            path_conflict_target.mkdir()
+            sentinel = path_conflict_target / "owner-data.txt"
+            sentinel.write_bytes(b"preserve this existing source\n")
+            sentinel_before = sentinel.read_bytes()
+            try:
+                helper.create_research_worktree(
+                    str(repo), str(path_conflict_target), "main", "feature/path-conflict",
+                    "TASK_PATH_CONFLICT", "persistent-research",
+                )
+            except ControlError as exc:
+                assert "path already exists" in str(exc)
+            else:
+                raise AssertionError("existing target path was not rejected")
+            assert sentinel.read_bytes() == sentinel_before
+
+            assert ("worktree", "list", "--porcelain") not in observed_commands
+            print(json.dumps({
+                "fixture_root": str(fixture_root),
+                "created_target": identity,
+                "before": before,
+                "creation_receipt": receipt,
+                "branch_conflict": "PRESERVED",
+                "path_conflict": "PRESERVED",
+                "global_worktree_list_calls": 0,
+            }, sort_keys=True))
+        finally:
+            helper.git = original_git
 
 
 def test_ac01_default_auto_reclaim() -> None:
@@ -597,15 +589,13 @@ def test_ac09_historical_and_main_repo_preserved() -> None:
 
 def main() -> int:
     tests = [
+        # The portable cases live in test_auto_worktree_reclaim_portable.py so
+        # non-macOS runners can execute them while this legacy file is skipped.
         ("AC01: Default auto-reclaim without flags", test_ac01_default_auto_reclaim),
-        ("AC02: Refuse unregistered / non-Fable worktree", test_ac02_no_preauthorization_or_ownership),
-        ("AC03: Refuse unmerged / research worktree", test_ac03_unmerged_or_research_preserved),
         ("AC04: Squash merge validation & reject bad claims", test_ac04_squash_merge_and_invalid_evidence),
-        ("AC05: Dirty, locked, active claim preservation", test_ac05_dirty_locked_and_active_preserved),
         ("AC06: Untracked files vs rebuildable cache", test_ac06_untracked_files_vs_rebuildable_cache),
         ("AC07: fsmonitor avoidance & active process check", test_ac07_fsmonitor_and_active_processes),
         ("AC08: Race condition & duplicate close safety", test_ac08_race_and_duplicate_safety),
-        ("AC09: Historical worktree & canonical repo preservation", test_ac09_historical_and_main_repo_preserved),
         ("AC10: Close against recorded merge target", test_ac10_close_checks_recorded_merge_target_not_creation_base),
     ]
 
