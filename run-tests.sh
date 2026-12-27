@@ -3,16 +3,64 @@ set -euo pipefail
 
 readonly REPOSITORY_ROOT="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly TEST_ROOT_INPUT="${TMPDIR:-/tmp}"
-readonly TEST_TMP_PARENT="$(cd -P "$TEST_ROOT_INPUT" && pwd -P)"
-TASK_SCRATCH_ROOT="$(mktemp -d "${TEST_TMP_PARENT%/}/fable-method-tests.XXXXXX")"
+
+fail_runner() {
+  printf 'TEST RUNNER ERROR: %s\n' "$1" >&2
+  return 2
+}
+
+validate_test_directory() {
+  local test_dir="$1"
+  local test_file
+  local runnable_files=0
+  if [[ ! -d "$test_dir" ]]; then
+    fail_runner "required test directory is missing: $test_dir"
+    return 2
+  fi
+
+  for test_file in "$test_dir"/test_*; do
+    [[ -f "$test_file" ]] || continue
+    case "$test_file" in
+      *.rb|*.py|*.sh) ;;
+      *)
+        fail_runner "no supported runner for test file: $test_file"
+        return 2
+        ;;
+    esac
+    runnable_files=$((runnable_files + 1))
+  done
+
+  if [[ "$runnable_files" -eq 0 ]]; then
+    fail_runner "test directory has no runnable test files: $test_dir"
+    return 2
+  fi
+}
+
+for test_dir in "$REPOSITORY_ROOT/fable-method/test" "$REPOSITORY_ROOT/fable-judge/test"; do
+  validate_test_directory "$test_dir" || exit $?
+done
+
+if ! TEST_TMP_PARENT="$(cd -P -- "$TEST_ROOT_INPUT" 2>/dev/null && pwd -P)"; then
+  fail_runner "TMPDIR is missing or cannot be canonicalized: $TEST_ROOT_INPUT"
+  exit 2
+fi
+readonly TEST_TMP_PARENT
+case "$TEST_TMP_PARENT" in
+  "$REPOSITORY_ROOT"|"$REPOSITORY_ROOT"/*)
+    fail_runner "canonical TMPDIR is inside the repository: $TEST_TMP_PARENT"
+    exit 2
+    ;;
+esac
+
+if ! TASK_SCRATCH_ROOT="$(mktemp -d "${TEST_TMP_PARENT%/}/fable-method-tests.XXXXXX")"; then
+  fail_runner "could not create test scratch directory under: $TEST_TMP_PARENT"
+  exit 2
+fi
 TASK_SCRATCH_ROOT="$(cd -P "$TASK_SCRATCH_ROOT" && pwd -P)"
 
 case "$TASK_SCRATCH_ROOT" in
   "${TEST_TMP_PARENT%/}"/fable-method-tests.*) ;;
-  *) printf 'refusing unexpected test scratch root: %s\n' "$TASK_SCRATCH_ROOT" >&2; exit 1 ;;
-esac
-case "$TASK_SCRATCH_ROOT" in
-  "$REPOSITORY_ROOT"/*) printf 'test scratch root is inside the repository: %s\n' "$TASK_SCRATCH_ROOT" >&2; exit 1 ;;
+  *) fail_runner "refusing unexpected test scratch root: $TASK_SCRATCH_ROOT"; exit 2 ;;
 esac
 
 cleanup() {
@@ -80,3 +128,16 @@ done
 
 printf '\nTEST_FILES_TOTAL=%s\nTEST_FILES_PASSED=%s\nTEST_FILES_SKIPPED=%s\n' \
   "$test_files" "$passed_files" "$skipped_files"
+
+if [[ "$test_files" -eq 0 ]]; then
+  fail_runner 'no test files were discovered'
+  exit 2
+fi
+if [[ "$passed_files" -eq 0 && "$skipped_files" -gt 0 ]]; then
+  fail_runner 'all discovered test files were skipped'
+  exit 2
+fi
+if [[ "$passed_files" -eq 0 ]]; then
+  fail_runner 'no test files passed'
+  exit 2
+fi
