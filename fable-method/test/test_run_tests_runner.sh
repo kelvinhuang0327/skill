@@ -60,6 +60,24 @@ runner_contract_expect_failure() {
   grep -Fq "$expected" "$log" || runner_contract_fail "runner failure omitted reason: $expected"
 }
 
+runner_contract_expect_exit() {
+  local runner="$1"
+  local temp_root="$2"
+  local log="$3"
+  local expected_status="$4"
+  local expected_output="$5"
+  local status=0
+  if TMPDIR="$temp_root" LANG=en_US.UTF-8 bash "$runner" >"$log" 2>&1; then
+    status=0
+  else
+    status=$?
+  fi
+  [[ "$status" -eq "$expected_status" ]] || runner_contract_fail \
+    "runner exit status was $status, expected $expected_status: $expected_output"
+  grep -F "$expected_output" "$log" >/dev/null || runner_contract_fail \
+    "runner failure omitted test label: $expected_output"
+}
+
 readonly RUNNER_CONTRACT_SUCCESS="$(runner_contract_fixture success with spaces)"
 runner_contract_add_pass_tests "$RUNNER_CONTRACT_SUCCESS"
 mkdir -p "${RUNNER_CONTRACT_SCRATCH}/safe temp parent"
@@ -153,3 +171,27 @@ grep -Fq 'TEST_FILES_TOTAL=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || ru
 grep -Fq 'TEST_FILES_PASSED=0' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || runner_contract_fail 'all-skipped case has an unexpected pass'
 grep -Fq 'TEST_FILES_SKIPPED=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || runner_contract_fail 'all-skipped case count is incorrect'
 printf 'PASS: all-skipped suite fails and reports exact totals\n'
+
+readonly RUNNER_CONTRACT_METHOD_FAILURE="$(runner_contract_fixture method-test-failure)"
+runner_contract_add_pass_tests "$RUNNER_CONTRACT_METHOD_FAILURE"
+cat > "${RUNNER_CONTRACT_METHOD_FAILURE}/fable-method/test/test_method_failure.sh" <<'TEST'
+#!/usr/bin/env bash
+printf 'method fixture failed\n' >&2
+exit 17
+TEST
+runner_contract_expect_exit "${RUNNER_CONTRACT_METHOD_FAILURE}/run-tests.sh" \
+  "${RUNNER_CONTRACT_SCRATCH}/safe temp parent" "${RUNNER_CONTRACT_SCRATCH}/method-failure.log" 17 \
+  "=== FAIL ${RUNNER_CONTRACT_METHOD_FAILURE}/fable-method/test/test_method_failure.sh (exit 17) ==="
+printf 'PASS: Method test failures propagate with their exit status\n'
+
+readonly RUNNER_CONTRACT_JUDGE_FAILURE="$(runner_contract_fixture judge-test-failure)"
+runner_contract_add_pass_tests "$RUNNER_CONTRACT_JUDGE_FAILURE"
+cat > "${RUNNER_CONTRACT_JUDGE_FAILURE}/fable-judge/test/test_judge_failure.sh" <<'TEST'
+#!/usr/bin/env bash
+printf 'Judge fixture failed\n' >&2
+exit 23
+TEST
+runner_contract_expect_exit "${RUNNER_CONTRACT_JUDGE_FAILURE}/run-tests.sh" \
+  "${RUNNER_CONTRACT_SCRATCH}/safe temp parent" "${RUNNER_CONTRACT_SCRATCH}/judge-failure.log" 23 \
+  "=== FAIL ${RUNNER_CONTRACT_JUDGE_FAILURE}/fable-judge/test/test_judge_failure.sh (exit 23) ==="
+printf 'PASS: Judge test failures propagate with their exit status\n'
