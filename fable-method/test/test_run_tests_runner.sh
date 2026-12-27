@@ -57,7 +57,7 @@ runner_contract_expect_failure() {
     status=$?
   fi
   [[ "$status" -ne 0 ]] || runner_contract_fail "runner returned zero: $expected"
-  rg -F "$expected" "$log" >/dev/null || runner_contract_fail "runner failure omitted reason: $expected"
+  grep -Fq "$expected" "$log" || runner_contract_fail "runner failure omitted reason: $expected"
 }
 
 readonly RUNNER_CONTRACT_SUCCESS="$(runner_contract_fixture success with spaces)"
@@ -66,9 +66,9 @@ mkdir -p "${RUNNER_CONTRACT_SCRATCH}/safe temp parent"
 if ! TMPDIR="${RUNNER_CONTRACT_SCRATCH}/safe temp parent" LANG=en_US.UTF-8 bash "${RUNNER_CONTRACT_SUCCESS}/run-tests.sh" >"${RUNNER_CONTRACT_SCRATCH}/success.log" 2>&1; then
   runner_contract_fail "valid fixture runner failed: $(cat "${RUNNER_CONTRACT_SCRATCH}/success.log")"
 fi
-rg -F 'TEST_FILES_TOTAL=2' "${RUNNER_CONTRACT_SCRATCH}/success.log" >/dev/null || runner_contract_fail 'valid fixture did not find both suites'
-rg -F 'TEST_FILES_PASSED=2' "${RUNNER_CONTRACT_SCRATCH}/success.log" >/dev/null || runner_contract_fail 'valid fixture did not pass both suites'
-rg -F 'TEST_FILES_SKIPPED=0' "${RUNNER_CONTRACT_SCRATCH}/success.log" >/dev/null || runner_contract_fail 'valid fixture reported skipped tests'
+grep -Fq 'TEST_FILES_TOTAL=2' "${RUNNER_CONTRACT_SCRATCH}/success.log" || runner_contract_fail 'valid fixture did not find both suites'
+grep -Fq 'TEST_FILES_PASSED=2' "${RUNNER_CONTRACT_SCRATCH}/success.log" || runner_contract_fail 'valid fixture did not pass both suites'
+grep -Fq 'TEST_FILES_SKIPPED=0' "${RUNNER_CONTRACT_SCRATCH}/success.log" || runner_contract_fail 'valid fixture reported skipped tests'
 printf 'PASS: supported suites run from a TMPDIR containing spaces\n'
 
 readonly RUNNER_CONTRACT_MISSING="$(runner_contract_fixture missing-judge)"
@@ -98,7 +98,7 @@ readonly RUNNER_CONTRACT_INSIDE="$(runner_contract_fixture tmpdir-inside-reposit
 runner_contract_add_pass_tests "$RUNNER_CONTRACT_INSIDE"
 runner_contract_expect_failure "${RUNNER_CONTRACT_INSIDE}/run-tests.sh" "$RUNNER_CONTRACT_INSIDE" \
   "${RUNNER_CONTRACT_SCRATCH}/inside.log" 'canonical TMPDIR is inside the repository'
-if find "$RUNNER_CONTRACT_INSIDE" -maxdepth 1 -type d -name 'fable-method-tests.*' -print -quit | rg -q .; then
+if find "$RUNNER_CONTRACT_INSIDE" -maxdepth 1 -type d -name 'fable-method-tests.*' -print -quit | grep -q .; then
   runner_contract_fail 'runner created a scratch directory inside the repository before refusing TMPDIR'
 fi
 printf 'PASS: repository TMPDIR is rejected before creating task scratch\n'
@@ -107,7 +107,7 @@ readonly RUNNER_CONTRACT_SYMLINK="${RUNNER_CONTRACT_SCRATCH}/tmp-symlink-to-repo
 ln -s "$RUNNER_CONTRACT_INSIDE" "$RUNNER_CONTRACT_SYMLINK"
 runner_contract_expect_failure "${RUNNER_CONTRACT_INSIDE}/run-tests.sh" "$RUNNER_CONTRACT_SYMLINK" \
   "${RUNNER_CONTRACT_SCRATCH}/symlink.log" 'canonical TMPDIR is inside the repository'
-if find "$RUNNER_CONTRACT_INSIDE" -maxdepth 1 -type d -name 'fable-method-tests.*' -print -quit | rg -q .; then
+if find "$RUNNER_CONTRACT_INSIDE" -maxdepth 1 -type d -name 'fable-method-tests.*' -print -quit | grep -q .; then
   runner_contract_fail 'symlinked repository TMPDIR created task scratch before refusal'
 fi
 printf 'PASS: symlink TMPDIR resolving inside repository is rejected before creation\n'
@@ -149,7 +149,7 @@ chmod +x "${RUNNER_CONTRACT_SCRATCH}/fake-bin/uname"
 runner_contract_expect_failure "${RUNNER_CONTRACT_ALL_SKIPPED}/run-tests.sh" "${RUNNER_CONTRACT_SCRATCH}/safe temp parent" \
   "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" 'all discovered test files were skipped' \
   "${RUNNER_CONTRACT_SCRATCH}/fake-bin"
-rg -F 'TEST_FILES_TOTAL=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" >/dev/null || runner_contract_fail 'all-skipped case did not discover both files'
-rg -F 'TEST_FILES_PASSED=0' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" >/dev/null || runner_contract_fail 'all-skipped case has an unexpected pass'
-rg -F 'TEST_FILES_SKIPPED=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" >/dev/null || runner_contract_fail 'all-skipped case count is incorrect'
+grep -Fq 'TEST_FILES_TOTAL=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || runner_contract_fail 'all-skipped case did not discover both files'
+grep -Fq 'TEST_FILES_PASSED=0' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || runner_contract_fail 'all-skipped case has an unexpected pass'
+grep -Fq 'TEST_FILES_SKIPPED=2' "${RUNNER_CONTRACT_SCRATCH}/all-skipped.log" || runner_contract_fail 'all-skipped case count is incorrect'
 printf 'PASS: all-skipped suite fails and reports exact totals\n'
