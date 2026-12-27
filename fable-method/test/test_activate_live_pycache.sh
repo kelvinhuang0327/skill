@@ -15,6 +15,7 @@ readonly LIVE="${LIVE_PARENT}/fable-method"
 readonly HISTORICAL_ROOT="${SCRATCH}/historical"
 readonly FAKE_BIN="${SCRATCH}/fake-bin"
 readonly EXPECT_PYC_DRIFT="${EXPECT_PYC_DRIFT:-0}"
+readonly HOST_OS="$(uname -s)"
 
 [[ "$EXPECT_PYC_DRIFT" == 0 || "$EXPECT_PYC_DRIFT" == 1 ]] \
   || { printf 'FAIL: EXPECT_PYC_DRIFT must be 0 or 1\n' >&2; exit 1; }
@@ -67,7 +68,7 @@ EOF
 chmod +x "$FAKE_BIN/git"
 
 # Rewrite every fixed production path only inside the disposable fixture.
-/usr/bin/ruby -e '
+ruby -e '
   canonical_root, fixture_home, fake_bin, *paths = ARGV
   replacements = {
     "/Users/kelvin/VibeCoding-WorkSpace/skill" => canonical_root,
@@ -90,7 +91,7 @@ chmod +x "$FAKE_BIN/git"
   "$FIXTURE_CANONICAL/fable-method/scripts/platform_manifest.rb" \
   "$FIXTURE_CANONICAL/fable-method/platforms.yaml"
 
-/usr/bin/ruby -e '
+ruby -e '
   canonical, home, *paths = ARGV
   paths.each do |path|
     content = File.read(path).gsub(canonical, "FIXTURE_CANONICAL").gsub(home, "FIXTURE_HOME")
@@ -182,52 +183,60 @@ else
   pass_case 'an empty __pycache__ directory is ignored in git-entries mode'
 fi
 
-case "$LIVE" in
-  "${FIXTURE_HOME}"/*) rm -r -- "$LIVE" ;;
-  *) fail 'refused to reset a live path outside fixture home' ;;
-esac
-mkdir -p "$HISTORICAL_ROOT"
-git -C "$FIXTURE_CANONICAL" archive "$HISTORICAL_HEAD" fable-method/platforms/codex/fable-method | tar -x -C "$HISTORICAL_ROOT"
-readonly HISTORICAL_MATERIALIZATION="${HISTORICAL_ROOT}/fable-method/platforms/codex/fable-method"
-cp -R "$HISTORICAL_MATERIALIZATION" "$LIVE"
-mkdir -p "$LIVE/scripts/__pycache__"
-printf 'fixture bytecode\n' > "$LIVE/scripts/__pycache__/fable_artifact_controls.cpython-313.pyc"
-if [[ "$EXPECT_PYC_DRIFT" == 1 ]]; then
-  if activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)"; then
-    fail 'negative P2 activated despite pyc-only cache being rejected'
+if [[ "$HOST_OS" == Darwin ]]; then
+  case "$LIVE" in
+    "${FIXTURE_HOME}"/*) rm -r -- "$LIVE" ;;
+    *) fail 'refused to reset a live path outside fixture home' ;;
+  esac
+  mkdir -p "$HISTORICAL_ROOT"
+  git -C "$FIXTURE_CANONICAL" archive "$HISTORICAL_HEAD" fable-method/platforms/codex/fable-method | tar -x -C "$HISTORICAL_ROOT"
+  readonly HISTORICAL_MATERIALIZATION="${HISTORICAL_ROOT}/fable-method/platforms/codex/fable-method"
+  cp -R "$HISTORICAL_MATERIALIZATION" "$LIVE"
+  mkdir -p "$LIVE/scripts/__pycache__"
+  printf 'fixture bytecode\n' > "$LIVE/scripts/__pycache__/fable_artifact_controls.cpython-313.pyc"
+  if [[ "$EXPECT_PYC_DRIFT" == 1 ]]; then
+    if activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)"; then
+      fail 'negative P2 activated despite pyc-only cache being rejected'
+    else
+      activation_rc=$?
+    fi
+    [[ "$activation_rc" -eq 2 && "$activation_output" == *'LOCAL_DRIFT'* ]] \
+      || fail "negative P2 did not reject the cache as LOCAL_DRIFT: ${activation_output}"
+    [[ -f "$LIVE/scripts/__pycache__/fable_artifact_controls.cpython-313.pyc" ]] \
+      || fail 'negative P2 refusal changed the live cache'
+    pass_case 'NEGATIVE CONTROL: P2 activation refuses a pyc-only cache when the exception is removed'
   else
-    activation_rc=$?
+    activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)" \
+      || fail "P2 historical activation failed: ${activation_output}"
+    [[ "$activation_output" == *'ACTIVATION_RESULT: ACTIVATED'* ]] \
+      || fail "P2 did not report activation: ${activation_output}"
+    [[ "$activation_output" == *'FINAL_STATE: EXACT_CURRENT_MATERIALIZATION'* ]] \
+      || fail "P2 did not verify current materialization: ${activation_output}"
+    [[ ! -e "$LIVE/scripts/__pycache__" ]] || fail 'P2 activation left __pycache__ behind'
+    assert_check_state 'P2 post-activation' EXACT_CURRENT_MATERIALIZATION
+    pass_case 'P2 historical bundle with pyc cache activates and rsync --delete removes it'
   fi
-  [[ "$activation_rc" -eq 2 && "$activation_output" == *'LOCAL_DRIFT'* ]] \
-    || fail "negative P2 did not reject the cache as LOCAL_DRIFT: ${activation_output}"
-  [[ -f "$LIVE/scripts/__pycache__/fable_artifact_controls.cpython-313.pyc" ]] \
-    || fail 'negative P2 refusal changed the live cache'
-  pass_case 'NEGATIVE CONTROL: P2 activation refuses a pyc-only cache when the exception is removed'
 else
-  activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)" \
-    || fail "P2 historical activation failed: ${activation_output}"
-  [[ "$activation_output" == *'ACTIVATION_RESULT: ACTIVATED'* ]] \
-    || fail "P2 did not report activation: ${activation_output}"
-  [[ "$activation_output" == *'FINAL_STATE: EXACT_CURRENT_MATERIALIZATION'* ]] \
-    || fail "P2 did not verify current materialization: ${activation_output}"
-  [[ ! -e "$LIVE/scripts/__pycache__" ]] || fail 'P2 activation left __pycache__ behind'
-  assert_check_state 'P2 post-activation' EXACT_CURRENT_MATERIALIZATION
-  pass_case 'P2 historical bundle with pyc cache activates and rsync --delete removes it'
+  printf '%s\n' 'SKIP: P2 historical activation requires macOS /usr/bin/lockf and Darwin live-activation semantics'
 fi
 
 reset_live_current
 mkdir -p "$LIVE/scripts/__pycache__"
 printf 'local source drift\n' > "$LIVE/scripts/__pycache__/evil.py"
 assert_check_state 'N1 non-pyc cache file' LOCAL_DRIFT
-if activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)"; then
-  fail 'N1 activation unexpectedly accepted scripts/__pycache__/evil.py'
+if [[ "$HOST_OS" == Darwin ]]; then
+  if activation_output="$("$FIXTURE_ACTIVATE" --activate --platform codex 2>&1)"; then
+    fail 'N1 activation unexpectedly accepted scripts/__pycache__/evil.py'
+  else
+    activation_rc=$?
+  fi
+  [[ "$activation_rc" -eq 2 && "$activation_output" == *'LOCAL_DRIFT'* ]] \
+    || fail "N1 did not refuse drift: ${activation_output}"
+  [[ -f "$LIVE/scripts/__pycache__/evil.py" ]] || fail 'N1 refusal removed the local file'
+  pass_case 'N1 non-pyc file remains LOCAL_DRIFT and activation refuses without deletion'
 else
-  activation_rc=$?
+  printf '%s\n' 'SKIP: N1 activation refusal requires macOS /usr/bin/lockf; portable --check still verifies LOCAL_DRIFT'
 fi
-[[ "$activation_rc" -eq 2 && "$activation_output" == *'LOCAL_DRIFT'* ]] \
-  || fail "N1 did not refuse drift: ${activation_output}"
-[[ -f "$LIVE/scripts/__pycache__/evil.py" ]] || fail 'N1 refusal removed the local file'
-pass_case 'N1 non-pyc file remains LOCAL_DRIFT and activation refuses without deletion'
 
 reset_live_current
 mkdir -p "$LIVE/scripts/__pycache__/sub"
