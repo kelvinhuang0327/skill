@@ -73,12 +73,7 @@ class PlatformManifestTest < Minitest::Test
     companion_bytes = File.binread(File.join(ROOT, companion['source']))
     fingerprint_bytes = File.binread(File.join(ROOT, fingerprint['source']))
     artifact_controls_bytes = File.binread(File.join(ROOT, artifact_controls['source']))
-    source_commit_blob, source_commit_status = Open3.capture2(
-      'git', '-C', ROOT, 'rev-parse', "#{launcher['source_commit']}:#{launcher['source']}"
-    )
-    assert source_commit_status.success?, 'launcher source commit must resolve in this repository'
-    assert_equal launcher['git_blob'], source_commit_blob.strip,
-                 'launcher source commit must contain the manifest-declared bytes'
+    [launcher, companion, fingerprint].each { |asset| assert_source_commit_blob!(asset) }
     assert_equal launcher_bytes, rendered.fetch(launcher['destination'])
     assert_equal companion_bytes, rendered.fetch(companion['destination'])
     assert_equal fingerprint_bytes, rendered.fetch(fingerprint['destination'])
@@ -110,6 +105,13 @@ class PlatformManifestTest < Minitest::Test
     refute claude.key?('references/codex-packet-runtime.md')
     refute_includes claude.fetch('SKILL.md'), 'low space never blocks the command.'
     refute_includes claude.fetch('SKILL.md'), 'Codex Runtime Materialization'
+  end
+
+  def test_runtime_source_commit_blob_contract_rejects_a_wrong_blob
+    launcher = @model.pair('fable-method', 'codex').fetch('runtime_assets').first
+    wrong_blob = launcher.merge('git_blob' => '0' * 40)
+
+    assert_raises(Minitest::Assertion) { assert_source_commit_blob!(wrong_blob) }
   end
 
   def test_codex_runtime_asset_contract_is_closed
@@ -281,5 +283,16 @@ class PlatformManifestTest < Minitest::Test
       assert_raises(Model::Error) { Model.safe_file!(File.join(tmp, 'plain')) }
       File.chmod(0o600, File.join(tmp, 'plain'))
     end
+  end
+
+  private
+
+  def assert_source_commit_blob!(asset)
+    source_commit_blob, source_commit_status = Open3.capture2(
+      'git', '-C', ROOT, '--no-replace-objects', 'rev-parse', "#{asset.fetch('source_commit')}:#{asset.fetch('source')}"
+    )
+    assert source_commit_status.success?, "#{asset.fetch('id')} source commit must resolve in this repository"
+    assert_equal asset.fetch('git_blob'), source_commit_blob.strip,
+                 "#{asset.fetch('id')} source commit must contain the manifest-declared bytes"
   end
 end
