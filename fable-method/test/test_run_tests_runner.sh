@@ -122,27 +122,18 @@ cat > "${RUNNER_CONTRACT_ALL_SKIPPED}/fable-method/test/test_activate_live.sh" <
 #!/usr/bin/env bash
 exit 0
 TEST
-cat > "${RUNNER_CONTRACT_ALL_SKIPPED}/fable-judge/test/test_fci01_simulated_skip.rb" <<'TEST'
+cat > "${RUNNER_CONTRACT_ALL_SKIPPED}/fable-method/test/test_auto_worktree_reclaim_v1.py" <<'TEST'
+raise SystemExit(0)
+TEST
+# Required for suite preflight; fake uname removes it before test discovery.
+cat > "${RUNNER_CONTRACT_ALL_SKIPPED}/fable-judge/test/test_preflight_only.sh" <<'TEST'
+#!/usr/bin/env bash
 exit 0
 TEST
-python3 - "${RUNNER_CONTRACT_ALL_SKIPPED}/run-tests.sh" <<'PY'
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-source = path.read_text()
-needle = '      "$REPOSITORY_ROOT/fable-method/test/test_activate_live_runtime_guard_r1.rb")\n'
-replacement = (
-    '      "$REPOSITORY_ROOT/fable-method/test/test_activate_live_runtime_guard_r1.rb"|\\\n'
-    '      "$REPOSITORY_ROOT/fable-judge/test/test_fci01_simulated_skip.rb")\n'
-)
-if source.count(needle) != 1:
-    raise SystemExit('could not safely add fixture-only second platform skip')
-path.write_text(source.replace(needle, replacement))
-PY
 mkdir -p "${RUNNER_CONTRACT_SCRATCH}/fake-bin"
-cat > "${RUNNER_CONTRACT_SCRATCH}/fake-bin/uname" <<'TEST'
+cat > "${RUNNER_CONTRACT_SCRATCH}/fake-bin/uname" <<TEST
 #!/usr/bin/env bash
+rm -f -- "${RUNNER_CONTRACT_ALL_SKIPPED}/fable-judge/test/test_preflight_only.sh"
 printf 'Linux\n'
 TEST
 chmod +x "${RUNNER_CONTRACT_SCRATCH}/fake-bin/uname"
