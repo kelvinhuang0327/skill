@@ -59,4 +59,30 @@ class StandardReportRuleTest < Minitest::Test
       assert_equal 1, report_rule.scan('不附').length, file
     end
   end
+
+  def test_standard_report_status_decisions_cover_delivered_pending_and_blocked_cases
+    cases = [
+      ['v3alert', :reported, [/必要成果已交付.*REPORTED/, /暫存清理被擋.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['v3dbwait', :reported, [/必要成果已交付.*REPORTED/, /暫存清理被擋.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['D31B', :reported, [/必要成果已交付.*REPORTED/, /暫存清理被擋.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['FCI01-12', :reported, [/等 Owner 合併.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['v3status', :reported, [/必要成果已交付.*REPORTED/,
+                               /Owner 暫停舊限制影響的本機檢查.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['v3backup', :reported, [/補充檢查未執行.*STATE 仍用 REPORTED.*NOT_RUN 欄/]],
+      ['D31C', :blocked, [/必要驗收失敗.*BLOCKED/, /不隱藏必要驗收失敗.*成果已交付/]],
+      ['V3S7A', :blocked, [/必要證據／決定尚缺.*BLOCKED/]],
+      ['v3layouts', :blocked, [/必要證據／決定尚缺.*BLOCKED/]],
+      ['OPS-M2', :blocked, [/需他人處理而無法交付主要成果.*BLOCKED/]],
+      ['DASH28-A2', :blocked, [/必要證據／決定尚缺.*BLOCKED/]]
+    ]
+
+    FILES.each do |file|
+      report_rule = rule(file).delete('`')
+      cases.each do |scenario, expected, rule_patterns|
+        rule_patterns.each do |rule_pattern|
+          assert_match rule_pattern, report_rule, "#{file}: #{scenario} should be #{expected}"
+        end
+      end
+    end
+  end
 end

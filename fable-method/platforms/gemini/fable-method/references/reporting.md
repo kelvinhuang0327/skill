@@ -416,8 +416,10 @@ evidence alone.
 
 `FULL_PR_LIFECYCLE_CLOSED: YES` requires verified merge containment,
 post-merge checks, cleanup, and a clean/restored workspace. Local completion
-without publication is not a publication failure. Keep unauthorized actions
-under `NOT RUN`; use `BLOCKED` for authorized or required work a gate stopped.
+without publication is not a publication failure. Keep unauthorized work,
+cleanup-only gates after the main deliverable, and optional follow-ups under `NOT RUN`
+without changing a completed report to `BLOCKED`; use `BLOCKED` when required acceptance
+fails or a gate prevents the main deliverable.
 
 Every load-bearing `BLOCKED` gate in a terminal handoff includes exactly one
 compact inline blocker record — `BLOCKER_CODE:`, `BLOCKER_DETAIL:`, and
